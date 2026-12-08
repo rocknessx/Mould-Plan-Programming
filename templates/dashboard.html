@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}Üretim Kontrol Merkezi - Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card { border-radius: 12px; border: none; transition: all 0.3s ease; }
+    .stat-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+    .chart-container { position: relative; height: 300px; width: 100%; }
+    .efficiency-badge { font-size: 0.8rem; font-weight: 700; padding: 6px 12px; border-radius: 50px; }
+    .rank-item { padding: 12px; border-radius: 10px; border: 1px solid #f1f5f9; margin-bottom: 8px; transition: background 0.2s; }
+    .rank-item:hover { background: #f8fafc; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <h3 class="page-title mb-0"><i class="fas fa-microchip me-2 text-primary"></i> <span id="dashTitle">Performans & Verimlilik Panosu</span></h3>
+    <div class="d-flex align-items-center gap-2">
+        <div class="input-group input-group-sm" style="width: auto;">
+            <span class="input-group-text bg-light fw-bold small text-muted"><i class="fas fa-user"></i></span>
+            <select id="dashPersonnel" class="form-select" onchange="loadDashboard()">
+                <option value="">Tüm Personel</option>
+            </select>
+        </div>
+        <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light fw-bold small text-muted">Tarih Aralığı</span>
+            <input type="date" id="dashStart" class="form-control" onchange="loadDashboard()">
+            <input type="date" id="dashEnd" class="form-control" onchange="loadDashboard()">
+        </div>
+        <button class="btn btn-sm btn-outline-primary" onclick="resetDates()"><i class="fas fa-undo"></i></button>
+    </div>
+</div>
+
+<!-- Özet Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm border-start border-primary border-5">
+            <div class="card-body">
+                <div class="text-muted text-uppercase small fw-bold mb-1">Hedeflenen Üretim</div>
+                <h3 class="mb-0 text-primary fw-bold" id="statPlanned">0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm border-start border-success border-5">
+            <div class="card-body">
+                <div class="text-muted text-uppercase small fw-bold mb-1">Gerçekleşen Üretim</div>
+                <h3 class="mb-0 text-success fw-bold" id="statProduced">0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm border-start border-warning border-5">
+            <div class="card-body">
+                <div class="text-muted text-uppercase small fw-bold mb-1">Kalan Ürün (Kuyruk)</div>
+                <h3 class="mb-0 text-warning fw-bold" id="statRemaining">0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm border-start border-danger border-5">
+            <div class="card-body">
+                <div class="text-muted text-uppercase small fw-bold mb-1">Toplam Duruş (Dk)</div>
+                <h3 class="mb-0 text-danger fw-bold" id="statDowntime">0</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Ana Grafik: Verimlilik Trendi -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-chart-line text-info me-2"></i>Verimlilik Trendi (%)</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Duruş Grafiği -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-exclamation-triangle text-danger me-2"></i>Duruş Analizi</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="downtimeChart"></canvas>
+                </div>
+                <div id="noDowntimeMsg" class="text-center text-muted small mt-4" style="display:none;">Duruş verisi bulunamadı.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Personel Performans Listesi -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-trophy text-warning me-2"></i>Personel Performansı</h5>
+                <span class="badge bg-light text-dark">En Verimliler</span>
+            </div>
+            <div class="card-body" id="personnelRankList" style="max-height: 400px; overflow-y: auto;">
+                <!-- JS fill -->
+                <div class="text-center py-4 text-muted small">Veri yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detay Tablo: Üretim Koduna Göre Analiz -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-barcode text-dark me-2"></i>Üretim Kod Bazlı Analiz (Mould Performance)</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 400px;">
+                    <table class="table table-hover align-middle mb-0" id="mouldTable">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th class="ps-4">Kod</th>
+                                <th class="text-center">Hedef</th>
+                                <th class="text-center">Gerçek</th>
+                                <th class="text-center">Kalan</th>
+                                <th class="text-center">Verimlilik</th>
+                                <th class="pe-4" style="width: 250px;">Durum Çizelgesi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- JS fill -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    let trendChart = null;
+    let downtimeChart = null;
+
+    $(document).ready(function() {
+        resetDates();
+        loadPersonnelOptions();
+        loadDashboard();
+    });
+
+    function loadPersonnelOptions() {
+        $.get('/api/personnel', function(data) {
+            let html = '<option value="">Tüm Personel</option>';
+            data.forEach(p => {
+                if(p.is_active) {
+                    html += `<option value="${p.id}">${p.name} ${p.surname}</option>`;
+                }
+            });
+            $('#dashPersonnel').html(html);
+        });
+    }
+
+    function resetDates() {
+        let end = new Date();
+        let start = new Date();
+        start.setDate(end.getDate() - 14); // Son 14 gün varsayılan
+        document.getElementById('dashEnd').valueAsDate = end;
+        document.getElementById('dashStart').valueAsDate = start;
+        loadDashboard();
+    }
+
+    function loadDashboard() {
+        const start = $('#dashStart').val();
+        const end = $('#dashEnd').val();
+        const pid = $('#dashPersonnel').val();
+        
+        if(!start || !end) return;
+
+        let qs = `start_date=${start}&end_date=${end}`;
+        if(pid) qs += `&personnel_id=${pid}`;
+
+        $.get(`/api/reports/efficiency?${qs}`, function(data) {
+            // Özetler
+            $('#statPlanned').text(data.summary.planned.toLocaleString());
+            $('#statProduced').text(data.summary.produced.toLocaleString());
+            $('#statRemaining').text(Math.max(0, data.summary.planned - data.summary.produced).toLocaleString());
+            $('#statDowntime').text(data.summary.downtime.toLocaleString());
+
+            // Grafikler
+            renderTrendChart(data.chart);
+            renderDowntimeChart(data.downtime_chart || []);
+
+            // Personel Listesi
+            renderPersonnelRanks(data.personnel);
+
+            // Kod Bazlı Tablo
+            renderMouldTable(data.codes);
+        });
+    }
+
+    function renderDowntimeChart(chartData) {
+        const ctx = document.getElementById('downtimeChart').getContext('2d');
+        if (downtimeChart) downtimeChart.destroy();
+
+        if (chartData.length === 0) {
+            $('#downtimeChart').hide();
+            $('#noDowntimeMsg').show();
+            return;
+        } else {
+            $('#downtimeChart').show();
+            $('#noDowntimeMsg').hide();
+        }
+
+        downtimeChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: chartData.map(d => d.reason + ' (' + d.minutes + ' dk)'),
+                datasets: [{
+                    data: chartData.map(d => d.minutes),
+                    backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', '#64748b'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right' }
+                }
+            }
+        });
+    }
+
+    function renderTrendChart(chartData) {
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        if (trendChart) trendChart.destroy();
+
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: chartData.map(d => d.date),
+                datasets: [{
+                    label: 'Verimlilik (%)',
+                    data: chartData.map(d => d.efficiency),
+                    borderColor: '#0ea5e9',
+                    backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 4,
+                    pointRadius: 5,
+                    pointBackgroundColor: '#0ea5e9'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 120, ticks: { callback: v => '%' + v } }
+                }
+            }
+        });
+    }
+
+    function renderPersonnelRanks(personnel) {
+        let html = '';
+        if(personnel.length === 0) html = '<div class="text-center py-4 text-muted">Veri yok</div>';
+        
+        personnel.forEach(p => {
+            let color = p.efficiency >= 90 ? 'bg-success' : (p.efficiency >= 70 ? 'bg-primary' : 'bg-danger');
+            html += `
+                <div class="rank-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-bold text-dark small">${p.name}</div>
+                        <div class="text-muted" style="font-size: 0.7rem;">Genel Performans</div>
+                    </div>
+                    <span class="efficiency-badge ${color} text-white">${p.efficiency}%</span>
+                </div>
+            `;
+        });
+        $('#personnelRankList').html(html);
+    }
+
+    function renderMouldTable(codes) {
+        let html = '';
+        codes.forEach(c => {
+            let remaining = Math.max(0, c.planned - c.produced);
+            let barColor = c.efficiency >= 90 ? 'bg-success' : (c.efficiency >= 70 ? 'bg-primary' : 'bg-warning');
+            html += `
+                <tr>
+                    <td class="ps-4 fw-bold text-dark">${c.code}</td>
+                    <td class="text-center small">${c.planned}</td>
+                    <td class="text-center small">${c.produced}</td>
+                    <td class="text-center small fw-bold text-warning">${remaining}</td>
+                    <td class="text-center"><span class="badge rounded-pill bg-light text-primary border border-primary">${c.efficiency}%</span></td>
+                    <td class="pe-4">
+                        <div class="progress" style="height: 10px; border-radius: 50px;">
+                            <div class="progress-bar ${barColor} progress-bar-striped progress-bar-animated" role="progressbar" style="width: ${Math.min(100, c.efficiency)}%"></div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        $('#mouldTable tbody').html(html);
+    }
+</script>
+{% endblock %}

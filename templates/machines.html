@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="page-title"><i class="fas fa-cogs me-2 text-primary"></i> Tezgah Yönetimi</h3>
+    <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#machineModal" onclick="openModal()">
+        <i class="fas fa-plus me-1"></i> Yeni Tezgah
+    </button>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="machinesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Tezgah Adı</th>
+                        <th>Kodu</th>
+                        <th>Durum</th>
+                        <th class="text-end pe-4">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- JS ile doldurulacak -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="machineModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Tezgah Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="machineForm">
+                    <input type="hidden" id="m_id">
+                    <div class="mb-3">
+                        <label class="form-label">Tezgah Adı</label>
+                        <input type="text" class="form-control" id="m_name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tezgah Kodu</label>
+                        <input type="text" class="form-control" id="m_code" required>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="m_active" checked>
+                        <label class="form-check-label">Aktif (Çalışır Durumda)</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary" onclick="saveMachine()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const API_URL = '/api/machines';
+
+    $(document).ready(function() {
+        loadMachines();
+    });
+
+    function loadMachines() {
+        $.get(API_URL, function(data) {
+            let tbody = '';
+            if(data.length === 0){
+                tbody = '<tr><td colspan="4" class="text-center py-4 text-muted">Kayıtlı tezgah bulunamadı.</td></tr>';
+            }
+            data.forEach(m => {
+                let statusBadge = m.is_active ? 
+                    '<span class="badge bg-success bg-opacity-10 text-success border border-success">Aktif (Hazır)</span>' : 
+                    '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger">Pasif (Arızalı/Bakımda)</span>';
+                
+                tbody += `
+                    <tr>
+                        <td class="ps-4 fw-medium">${m.name}</td>
+                        <td><span class="badge bg-dark">${m.code}</span></td>
+                        <td>${statusBadge}</td>
+                        <td class="text-end pe-4">
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick='editMachine(${JSON.stringify(m)})'><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteMachine(${m.id})"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+            $('#machinesTable tbody').html(tbody);
+        });
+    }
+
+    function openModal() {
+        $('#m_id').val('');
+        $('#machineForm')[0].reset();
+        $('#m_active').prop('checked', true);
+        $('#modalTitle').text('Yeni Tezgah Ekle');
+    }
+
+    function editMachine(m) {
+        $('#m_id').val(m.id);
+        $('#m_name').val(m.name);
+        $('#m_code').val(m.code);
+        $('#m_active').prop('checked', m.is_active);
+        $('#modalTitle').text('Tezgah Düzenle');
+        $('#machineModal').modal('show');
+    }
+
+    function saveMachine() {
+        if(!$('#machineForm')[0].checkValidity()) {
+            $('#machineForm')[0].reportValidity();
+            return;
+        }
+
+        let mid = $('#m_id').val();
+        let payload = {
+            name: $('#m_name').val(),
+            code: $('#m_code').val(),
+            is_active: $('#m_active').is(':checked')
+        };
+
+        if(mid) {
+            // Update
+            $.ajax({
+                url: API_URL + '/' + mid,
+                type: 'PUT',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function() {
+                    $('#machineModal').modal('hide');
+                    loadMachines();
+                    Swal.fire({icon: 'success', title: 'Güncellendi', showConfirmButton: false, timer: 1500});
+                }
+            });
+        } else {
+            // Create
+            $.ajax({
+                url: API_URL,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function() {
+                    $('#machineModal').modal('hide');
+                    loadMachines();
+                    Swal.fire({icon: 'success', title: 'Eklendi', showConfirmButton: false, timer: 1500});
+                }
+            });
+        }
+    }
+
+    function deleteMachine(id) {
+        Swal.fire({
+            title: 'Emin misiniz?',
+            text: "Bu tezgahı silmek istediğinize emin misiniz?",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Evet, Sil!',
+            cancelButtonText: 'İptal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: API_URL + '/' + id,
+                    type: 'DELETE',
+                    success: function() {
+                        loadMachines();
+                        Swal.fire({icon: 'success', title: 'Silindi', showConfirmButton: false, timer: 1500});
+                    }
+                });
+            }
+        });
+    }
+</script>
+{% endblock %}

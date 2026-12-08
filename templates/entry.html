@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Üretim Girişi - Hafta Bazlı{% endblock %}
+
+{% block extra_css %}
+<style>
+    .day-bucket { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid #e2e8f0; }
+    .day-title { font-weight: 700; color: #334155; border-bottom: 2px solid #38bdf8; padding-bottom: 8px; margin-bottom: 15px; display: inline-block; }
+    .entry-table th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; background: #f8fafc; border: none; }
+    .entry-table td { vertical-align: middle; padding: 12px 8px; border-bottom: 1px solid #f1f5f9; }
+    .input-qty { width: 100px; font-weight: 600; text-align: center; }
+    .input-dt { width: 80px; text-align: center; }
+    .status-badge { font-size: 0.7rem; padding: 4px 8px; border-radius: 6px; }
+    .week-item.active { background-color: #0ea5e9 !important; color: #fff !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Sol: Hafta Seçimi -->
+    <div class="col-md-3 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-calendar-alt me-2 text-info"></i>Hafta Seçiniz</h6>
+            </div>
+            <div class="list-group list-group-flush" id="weeksList" style="max-height: 75vh; overflow-y: auto;">
+                <div class="text-center p-3 text-muted small"><i class="fas fa-spinner fa-spin"></i> Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Giriş Alanı -->
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3 class="page-title mb-0"><i class="fas fa-edit me-2 text-primary"></i>Üretim Kaydı: <span id="selectedWeekTitle" class="text-muted">Lütfen Hafta Seçin</span></h3>
+            <div id="saveAllArea" style="display:none;" class="d-flex gap-2">
+                <button class="btn btn-outline-danger shadow-sm" id="deleteWeekBtn" onclick="deleteSelectedWeek()"><i class="fas fa-trash me-2"></i>Haftayı Sil</button>
+                <button class="btn btn-primary fw-bold shadow-sm" onclick="saveAllEntries()"><i class="fas fa-save me-2"></i>Tümünü Kaydet</button>
+            </div>
+        </div>
+
+        <div id="entryContainer">
+            <div class="text-center py-5 text-muted">
+                <i class="fas fa-arrow-left fa-3x mb-3 opacity-25"></i>
+                <h5>Kayda başlamak için sol taraftan bir hafta seçiniz.</h5>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentWeekData = [];
+
+    $(document).ready(function() {
+        loadWeeks();
+    });
+
+    function loadWeeks() {
+        $.get('/api/weeks', function(data) {
+            let html = '';
+            if(data.length === 0) {
+                html = '<div class="text-center p-3 text-muted small">Planlı hafta bulunamadı.</div>';
+            } else {
+                data.forEach(w => {
+                    html += `<a href="javascript:void(0)" class="list-group-item list-group-item-action fw-bold week-item" onclick="loadWeekDetails(${w}, this)"><i class="fas fa-folder me-2"></i> ${w}. Hafta</a>`;
+                });
+            }
+            $('#weeksList').html(html);
+        });
+    }
+
+    function loadWeekDetails(weekNum, el) {
+        $('.week-item').removeClass('active');
+        $(el).addClass('active');
+        $('#selectedWeekTitle').text(weekNum + ". Hafta");
+        $('#saveAllArea').show();
+
+        $.get(`/api/daily_plans?week=${weekNum}`, function(data) {
+            currentWeekData = data;
+            renderEntryInterface(data);
+        });
+    }
+
+    function renderEntryInterface(plans) {
+        // Tarihe göre grupla
+        const grouped = {};
+        plans.forEach(p => {
+            if(!grouped[p.date]) grouped[p.date] = [];
+            grouped[p.date].push(p);
+        });
+
+        let html = '';
+        Object.keys(grouped).sort().forEach(date => {
+            let dayPlans = grouped[date];
+            html += `
+                <div class="day-bucket shadow-sm">
+                    <div class="day-title">${new Date(date).toLocaleDateString('tr-TR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+                    <div class="table-responsive">
+                        <table class="table entry-table">
+                            <thead>
+                                <tr>
+                                    <th>Kod / Parça</th>
+                                    <th>Vardiya</th>
+                                    <th>Tezgah / Personel</th>
+                                    <th class="text-center">Hedef</th>
+                                    <th class="text-center">Gerçekleşen</th>
+                                    <th class="text-center">Duruş (dk)</th>
+                                    <th>Nedeni</th>
+                                    <th class="text-center">Durum</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+
+            dayPlans.forEach(p => {
+                let statusClass = p.status === 'Completed' ? 'bg-success text-white' : (p.status === 'In Progress' ? 'bg-info text-dark' : 'bg-secondary text-white');
+                html += `
+                    <tr data-id="${p.id}">
+                        <td><div class="fw-bold text-dark">${p.production_code.code}</div></td>
+                        <td><span class="badge bg-light text-dark">${p.shift}. Vardiya</span></td>
+                        <td>
+                            <div class="small fw-bold">${p.machine ? p.machine.name : '-'}</div>
+                            <div class="small text-muted">${p.personnel ? p.personnel.name : '-'}</div>
+                        </td>
+                        <td class="text-center fw-bold text-primary">${p.planned_qty || 0}</td>
+                        <td class="text-center">
+                            <input type="number" class="form-control form-control-sm input-qty border-primary" value="${p.produced_qty || 0}" onchange="updateRowState(${p.id})">
+                        </td>
+                        <td class="text-center">
+                            <input type="number" class="form-control form-control-sm input-dt border-danger text-danger" value="${p.downtime_minutes || 0}" onchange="updateRowState(${p.id})">
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm input-reason border-danger" onchange="updateRowState(${p.id})">
+                                <option value="">Yok</option>
+                                <option value="Arıza" ${p.downtime_reason === 'Arıza' ? 'selected' : ''}>Arıza</option>
+                                <option value="Malzeme" ${p.downtime_reason === 'Malzeme' ? 'selected' : ''}>Malzeme</option>
+                                <option value="Mola" ${p.downtime_reason === 'Mola' ? 'selected' : ''}>Mola</option>
+                                <option value="Kalite" ${p.downtime_reason === 'Kalite' ? 'selected' : ''}>Kalite</option>
+                            </select>
+                        </td>
+                        <td class="text-center">
+                            <select class="form-select form-select-sm input-status" onchange="updateRowState(${p.id})">
+                                <option value="Planned" ${p.status === 'Planned' ? 'selected' : ''}>Hazır</option>
+                                <option value="In Progress" ${p.status === 'In Progress' ? 'selected' : ''}>Devam</option>
+                                <option value="Completed" ${p.status === 'Completed' ? 'selected' : ''}>Bitti</option>
+                            </select>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += `</tbody></table></div></div>`;
+        });
+
+        $('#entryContainer').html(html);
+    }
+
+    function updateRowState(id) {
+        $(`tr[data-id="${id}"]`).addClass('bg-warning bg-opacity-10');
+    }
+
+    async function saveAllEntries() {
+        const rows = $('tr[data-id]');
+        let savedCount = 0;
+        
+        Swal.fire({
+            title: 'Kaydediliyor...',
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        for (let row of rows) {
+            const id = $(row).data('id');
+            if(!$(row).hasClass('bg-warning')) continue; // Sadece değişmişse kaydet
+
+            const payload = {
+                produced_quantity: parseInt($(row).find('.input-qty').val() || 0),
+                downtime_minutes: parseInt($(row).find('.input-dt').val() || 0),
+                downtime_reason: $(row).find('.input-reason').val(),
+                status: $(row).find('.input-status').val()
+            };
+
+            await $.ajax({
+                url: `/api/daily_plans/${id}/progress`,
+                type: "PUT",
+                contentType: "application/json",
+                data: JSON.stringify(payload)
+            });
+            
+            $(row).removeClass('bg-warning bg-opacity-10').addClass('bg-success bg-opacity-10');
+            setTimeout(() => $(row).removeClass('bg-success bg-opacity-10'), 2000);
+            savedCount++;
+        }
+
+        Swal.fire({
+            icon: 'success',
+            title: 'Başarılı',
+            text: `${savedCount} kayıt güncellendi.`,
+            timer: 1500
+        });
+    }
+
+    function deleteSelectedWeek() {
+        const weekStr = $('#selectedWeekTitle').text();
+        const weekNum = parseInt(weekStr.split('.')[0]);
+        if(!weekNum) return;
+        
+        Swal.fire({
+            title: 'Hafta Silinecek',
+            text: weekNum + '. haftaya ait tüm planlar tamamen silinecek. Onaylıyor musunuz?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Evet, Sil',
+            cancelButtonText: 'İptal',
+            confirmButtonColor: '#d33'
+        }).then((result) => {
+            if(result.isConfirmed) {
+                $.ajax({
+                    url: '/api/daily_plans/week/' + weekNum,
+                    type: 'DELETE',
+                    success: function() {
+                        Swal.fire('Silindi', 'Hafta başarıyla silindi.', 'success');
+                        $('#selectedWeekTitle').text('Lütfen Hafta Seçin');
+                        $('#saveAllArea').hide();
+                        $('#entryContainer').html('<div class="text-center py-5 text-muted"><i class="fas fa-arrow-left fa-3x mb-3 opacity-25"></i><h5>Kayda başlamak için sol taraftan bir hafta seçiniz.</h5></div>');
+                        loadWeeks();
+                    }
+                });
+            }
+        });
+    }
+</script>
+{% endblock %}

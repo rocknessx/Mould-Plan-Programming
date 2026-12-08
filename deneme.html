@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Üretim Planlama Sistemi</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 5px solid #3498db;
+        }
+
+        .section h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .file-upload {
+            border: 2px dashed #3498db;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            background: white;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .file-upload:hover {
+            border-color: #2980b9;
+            background: #f8f9fa;
+        }
+
+        .file-upload input {
+            display: none;
+        }
+
+        .file-upload-icon {
+            font-size: 3em;
+            color: #3498db;
+            margin-bottom: 15px;
+        }
+
+        .shift-settings {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .shift-option {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #e0e0e0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .shift-option:hover {
+            border-color: #3498db;
+        }
+
+        .shift-option.active {
+            border-color: #3498db;
+            background: #ebf3fd;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #27ae60 0%, #229954 100%);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+        }
+
+        .data-preview {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .table th, .table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .table tr:hover {
+            background: #f8f9fa;
+        }
+
+                 .production-plan {
+             background: white;
+             border-radius: 10px;
+             padding: 20px;
+             margin-top: 20px;
+         }
+
+         /* Japon Yemek Tepsisi Tasarımı */
+         .bento-grid {
+             display: grid;
+             grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+             gap: 20px;
+             margin-top: 20px;
+         }
+
+         .day-bento {
+             background: #f8f9fa;
+             border: 2px solid #e0e0e0;
+             border-radius: 15px;
+             padding: 20px;
+             position: relative;
+             transition: all 0.3s ease;
+         }
+
+         .day-bento:hover {
+             transform: translateY(-2px);
+             box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+         }
+
+         .day-header {
+             display: flex;
+             justify-content: space-between;
+             align-items: center;
+             margin-bottom: 15px;
+             padding-bottom: 10px;
+             border-bottom: 2px solid #3498db;
+         }
+
+         .day-title {
+             font-size: 1.4em;
+             font-weight: bold;
+             color: #2c3e50;
+         }
+
+         .lock-button {
+             background: #e74c3c;
+             color: white;
+             border: none;
+             padding: 8px 12px;
+             border-radius: 8px;
+             cursor: pointer;
+             font-size: 1.1em;
+             transition: all 0.3s ease;
+         }
+
+         .lock-button.unlocked {
+             background: #27ae60;
+         }
+
+         .lock-button:hover {
+             transform: scale(1.1);
+         }
+
+         .shift-sections {
+             display: grid;
+             grid-template-columns: 1fr 1fr;
+             gap: 15px;
+         }
+
+         .shift-section {
+             background: white;
+             border-radius: 10px;
+             padding: 15px;
+             border: 1px solid #ddd;
+         }
+
+         .shift-title {
+             font-weight: bold;
+             color: #2c3e50;
+             margin-bottom: 10px;
+             padding: 5px;
+             background: #ecf0f1;
+             border-radius: 5px;
+             text-align: center;
+         }
+
+         .production-table {
+             width: 100%;
+             border-collapse: collapse;
+             font-size: 0.85em;
+         }
+
+         .production-table th {
+             background: #3498db;
+             color: white;
+             padding: 8px 4px;
+             text-align: center;
+             font-size: 0.8em;
+             border: 1px solid #2980b9;
+         }
+
+         .production-table td {
+             padding: 6px 4px;
+             text-align: center;
+             border: 1px solid #ddd;
+             background: white;
+         }
+
+         .production-table input {
+             width: 100%;
+             border: none;
+             text-align: center;
+             background: transparent;
+             font-size: 0.85em;
+         }
+
+         .production-table input:disabled {
+             background: #f8f9fa;
+             color: #666;
+         }
+
+         .sarkan-row {
+             background: #fadbd8 !important;
+             border-left: 3px solid #e74c3c;
+         }
+
+         .sarkan-row td {
+             background: #fadbd8 !important;
+         }
+
+         .code-cell {
+             font-weight: bold;
+             color: #2c3e50;
+         }
+
+         .priority-cell {
+             background: #e74c3c;
+             color: white;
+             border-radius: 3px;
+             padding: 2px 4px;
+             font-size: 0.7em;
+         }
+
+         .station-cell {
+             background: #3498db;
+             color: white;
+             border-radius: 3px;
+             padding: 2px 4px;
+             font-size: 0.7em;
+         }
+
+         .pieces-cell {
+             background: #27ae60;
+             color: white;
+             border-radius: 3px;
+             padding: 2px 4px;
+             font-size: 0.7em;
+         }
+
+         .total-row {
+             background: #ecf0f1 !important;
+             font-weight: bold;
+         }
+
+         .total-row td {
+             background: #ecf0f1 !important;
+         }
+
+         @media print {
+             .bento-grid {
+                 grid-template-columns: 1fr;
+                 gap: 10px;
+             }
+             
+             .day-bento {
+                 break-inside: avoid;
+                 page-break-inside: avoid;
+             }
+             
+             .lock-button {
+                 display: none;
+             }
+         }
+
+        .day-schedule {
+            margin-bottom: 30px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .day-header {
+            background: #3498db;
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .shift-block {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #3498db;
+        }
+
+        .shift-title {
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .worker-assignment {
+            background: white;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border-left: 3px solid #27ae60;
+        }
+
+        .priority-badge {
+            background: #e74c3c;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            margin-left: 10px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .status-in-progress { background: #f39c12; }
+        .status-completed { background: #27ae60; }
+        .status-pending { background: #95a5a6; }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            .container {
+                box-shadow: none;
+                border-radius: 0;
+            }
+            .header {
+                background: #2c3e50 !important;
+                
+            }
+            .btn {
+                display: none;
+            }
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+                 @keyframes spin {
+             0% { transform: rotate(0deg); }
+             100% { transform: rotate(360deg); }
+         }
+
+         @keyframes slideIn {
+             from { transform: translateX(100%); opacity: 0; }
+             to { transform: translateX(0); opacity: 1; }
+         }
+
+         @keyframes slideOut {
+             from { transform: translateX(0); opacity: 1; }
+             to { transform: translateX(100%); opacity: 0; }
+         }
+
+        .alert {
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            border-left: 4px solid;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border-left-color: #27ae60;
+            color: #155724;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            border-left-color: #e74c3c;
+            color: #721c24;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border-left-color: #f39c12;
+            color: #856404;
+        }
+
+        .distribution-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #e0e0e0;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .stat-card.completed {
+            border-color: #27ae60;
+            background: linear-gradient(135deg, #d5f4e6 0%, #ffffff 100%);
+        }
+
+        .stat-card.partial {
+            border-color: #f39c12;
+            background: linear-gradient(135deg, #fef9e7 0%, #ffffff 100%);
+        }
+
+        .stat-card.pending {
+            border-color: #e74c3c;
+            background: linear-gradient(135deg, #fadbd8 0%, #ffffff 100%);
+        }
+
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .remaining-codes {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #e74c3c;
+        }
+
+        .remaining-codes h3 {
+            color: #e74c3c;
+            margin-bottom: 15px;
+        }
+
+        .codes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
+        }
+
+        .code-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid;
+        }
+
+        .code-card.completed {
+            border-left-color: #27ae60;
+            background: #d5f4e6;
+        }
+
+        .code-card.partial {
+            border-left-color: #f39c12;
+            background: #fef9e7;
+        }
+
+        .code-card.pending {
+            border-left-color: #e74c3c;
+            background: #fadbd8;
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .code-name {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #2c3e50;
+        }
+
+        .code-priority {
+            background: #e74c3c;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+        }
+
+        .code-details {
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .code-progress {
+            margin-top: 10px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-fill.completed { background: #27ae60; }
+        .progress-fill.partial { background: #f39c12; }
+        .progress-fill.pending { background: #e74c3c; }
+
+        .progress-text {
+            font-size: 0.8em;
+            margin-top: 5px;
+            text-align: right;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏭 Üretim Planlama Sistemi</h1>
+            <p>Akıllı vardiya ve personel dağıtım sistemi</p>
+        </div>
+
+        <div class="main-content">
+            <div class="section">
+                <h2>📊 Excel Dosyası Yükleme</h2>
+                <div class="file-upload" onclick="document.getElementById('excelFile').click()">
+                    <div class="file-upload-icon">📁</div>
+                    <p><strong>Excel dosyasını seçin veya buraya sürükleyin</strong></p>
+                    <p>Plan ve Personel sheet'lerini içeren Excel dosyası</p>
+                    <input type="file" id="excelFile" accept=".xlsx,.xls" />
+                </div>
+                <div id="fileInfo" class="alert alert-success" style="display:none;"></div>
+            </div>
+
+            <div class="section">
+                <h2>⚙️ Vardiya Ayarları</h2>
+                <div class="shift-settings">
+                    <div class="shift-option active" data-shift="1">
+                        <h3>1 Vardiya</h3>
+                        <p>08:00 - 16:00</p>
+                    </div>
+                    <div class="shift-option" data-shift="2">
+                        <h3>2 Vardiya</h3>
+                        <p>08:00 - 16:00<br>16:00 - 24:00</p>
+                    </div>
+                    <div class="shift-option" data-shift="3">
+                        <h3>3 Vardiya</h3>
+                        <p>08:00 - 16:00<br>16:00 - 24:00<br>24:00 - 08:00</p>
+                    </div>
+                    <div class="shift-option" data-shift="m">
+                        <h3>Mesaili</h3>
+                        <p>Gündüz: 08:00 - 20:00<br>Gece: 20:00 - 08:00</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="dataPreview" style="display:none;">
+                <h2>📋 Veri Önizleme</h2>
+                <div id="planPreview" class="data-preview"></div>
+                <div id="personnelPreview" class="data-preview"></div>
+            </div>
+
+            <div class="section" id="distributionSummary" style="display:none;">
+                <h2>📊 Kod Dağıtım Durumu</h2>
+                <div class="distribution-stats">
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalCodes">0</div>
+                        <div class="stat-label">Toplam Kod</div>
+                    </div>
+                    <div class="stat-card completed">
+                        <div class="stat-number" id="completedCodes">0</div>
+                        <div class="stat-label">Tamamlanan</div>
+                    </div>
+                    <div class="stat-card partial">
+                        <div class="stat-number" id="partialCodes">0</div>
+                        <div class="stat-label">Kısmi Dağıtılan</div>
+                    </div>
+                    <div class="stat-card pending">
+                        <div class="stat-number" id="pendingCodes">0</div>
+                        <div class="stat-label">Dağıtılmayan</div>
+                    </div>
+                </div>
+                
+                <div class="remaining-codes" id="remainingCodes" style="display:none;">
+                    <h3>⚠️ Dağıtılmayan/Eksik Kodlar</h3>
+                    <div class="codes-grid" id="codesGrid"></div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>🎯 Üretim Planı</h2>
+                <button class="btn btn-success" id="generatePlan" disabled>
+                    📋 Üretim Planı Oluştur
+                </button>
+                <button class="btn btn-warning" id="printPlan" disabled>
+                    🖨️ A4 Yazdır
+                </button>
+                <button class="btn btn-success" id="exportExcel" disabled>
+                    📊 Excel İndir
+                </button>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Üretim planı hazırlanıyor...</p>
+                </div>
+                <div id="productionPlan" class="production-plan" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let planData = [];
+        let personnelData = [];
+        let selectedShift = '1';
+        let generatedPlan = null;
+
+        // Vardiya seçimi
+        document.querySelectorAll('.shift-option').forEach(option => {
+            option.addEventListener('click', function() {
+                document.querySelectorAll('.shift-option').forEach(opt => opt.classList.remove('active'));
+                this.classList.add('active');
+                selectedShift = this.dataset.shift;
+            });
+        });
+
+        // Excel dosyası yükleme
+        document.getElementById('excelFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    
+                    // Plan sheet'i okuma
+                    const planSheet = workbook.Sheets['Plan'] || workbook.Sheets['plan'];
+                    const personnelSheet = workbook.Sheets['Personel'] || workbook.Sheets['personel'];
+                    
+                    if (!planSheet || !personnelSheet) {
+                        alert('Excel dosyasında "Plan" ve "Personel" sheet\'leri bulunamadı!');
+                        return;
+                    }
+                    
+                    planData = XLSX.utils.sheet_to_json(planSheet);
+                    personnelData = XLSX.utils.sheet_to_json(personnelSheet);
+                    
+                    document.getElementById('fileInfo').style.display = 'block';
+                    document.getElementById('fileInfo').innerHTML = `
+                        ✅ Excel dosyası başarıyla yüklendi!<br>
+                        📊 ${planData.length} adet üretim kodu<br>
+                        👥 ${personnelData.length} personel
+                    `;
+                    
+                    showDataPreview();
+                    document.getElementById('generatePlan').disabled = false;
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        });
+
+        function showDataPreview() {
+            document.getElementById('dataPreview').style.display = 'block';
+            
+            // DEBUG: Excel verilerini kontrol et
+            console.log('🔍 DEBUG: Excel verilerinin ilk 5 satırı:');
+            planData.slice(0, 5).forEach((item, index) => {
+                console.log(`  Satır ${index + 1}:`, item);
+                console.log(`    F kolonu: "${item.F}"`);
+                console.log(`    f kolonu: "${item.f}"`);
+                console.log(`    Durum kolonu: "${item.Durum}"`);
+                console.log(`    durum kolonu: "${item.durum}"`);
+                console.log(`    Status kolonu: "${item.Status}"`);
+                console.log(`    status kolonu: "${item.status}"`);
+                console.log(`    Veri kolonu: "${item.veri}"`);
+                console.log(`    Tüm kolonlar:`, Object.keys(item));
+            });
+            
+            // Plan önizlemesi
+            let planHTML = '<h3>Üretim Planı</h3><table class="table"><thead><tr><th>Kod</th><th>Adet</th><th>Baz</th><th>Parça Sayısı</th><th>Öncelik</th><th>Durum</th></tr></thead><tbody>';
+            planData.slice(0, 5).forEach(item => {
+                const durum = item.F || item.f || item.Durum || item.durum || item.Status || item.status || item.veri || 'normal';
+                const durumBadge = durum === 'sarkan' ? '<span style="background: #e74c3c; color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.8em;">🚨 SARKAN</span>' : '<span style="background: #27ae60; color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.8em;">✅ Normal</span>';
+                planHTML += `<tr><td>${item.Kod || item.kod}</td><td>${item.Adet || item.adet}</td><td>${item.Baz || item.baz}</td><td>${item['Parça Sayısı'] || item.parça_sayısı}</td><td>${item.Öncelik || item.öncelik}</td><td>${durumBadge}</td></tr>`;
+            });
+            planHTML += '</tbody></table>';
+            if (planData.length > 5) {
+                planHTML += `<p><em>... ve ${planData.length - 5} adet daha</em></p>`;
+            }
+            document.getElementById('planPreview').innerHTML = planHTML;
+            
+            // Personel önizlemesi
+            let personnelHTML = '<h3>Personel Listesi</h3><table class="table"><thead><tr><th>Ad</th><th>Vardiya</th><th>İstasyon</th></tr></thead><tbody>';
+            personnelData.forEach(item => {
+                personnelHTML += `<tr><td>${item.Ad || item.ad}</td><td>${item.Vardiya || item.vardiya}</td><td>${item.İstasyon || item.istasyon}</td></tr>`;
+            });
+            personnelHTML += '</tbody></table>';
+            document.getElementById('personnelPreview').innerHTML = personnelHTML;
+        }
+
+        // Üretim planı oluşturma
+        document.getElementById('generatePlan').addEventListener('click', function() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('productionPlan').style.display = 'none';
+            
+            setTimeout(() => {
+                generatedPlan = generateProductionPlan();
+                displayProductionPlan(generatedPlan);
+                updateDistributionSummary(generatedPlan);
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('productionPlan').style.display = 'block';
+                document.getElementById('distributionSummary').style.display = 'block';
+                document.getElementById('printPlan').disabled = false;
+                document.getElementById('exportExcel').disabled = false;
+            }, 1000);
+        });
+
+        function generateProductionPlan() {
+            const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+            const shifts = getShiftTimes(selectedShift);
+            const MIN_PIECES = 20;
+            const MAX_PIECES = 28;
+            
+            // Personeli istasyonlara göre grupla
+            const stationGroups = {};
+            personnelData.forEach(person => {
+                const station = person.İstasyon || person.istasyon;
+                if (!stationGroups[station]) {
+                    stationGroups[station] = [];
+                }
+                stationGroups[station].push(person);
+            });
+            
+            // Kodları önceliğe göre sırala - SARKAN kodları öncelik
+            const sortedCodes = [...planData].sort((a, b) => {
+                const durumA = a.F || a.f || a.Durum || a.durum || a.Status || a.status || a.veri || 'normal';
+                const durumB = b.F || b.f || b.Durum || b.durum || b.Status || b.status || b.veri || 'normal';
+                const priorityA = a.Öncelik || a.öncelik || 999;
+                const priorityB = b.Öncelik || b.öncelik || 999;
+                
+                // Sarkan kodları her zaman öncelikli
+                if (durumA === 'sarkan' && durumB !== 'sarkan') return -1;
+                if (durumA !== 'sarkan' && durumB === 'sarkan') return 1;
+                
+                // Aynı durumdaysalar öncelik sırasına göre
+                return priorityA - priorityB;
+            });
+            
+            const plan = {};
+            const globalCodeAssignments = {}; // Hangi kodun hangi istasyonda üretildiğini takip et
+            const globalCodeRemaining = {}; // Tüm kodların kalan miktarları
+            
+            // Global kod kalan miktarlarını başlat
+            sortedCodes.forEach(code => {
+                const codeKey = code.Kod || code.kod;
+                globalCodeRemaining[codeKey] = code.Adet || code.adet;
+            });
+            
+            days.forEach(day => {
+                plan[day] = {};
+                shifts.forEach(shift => {
+                    plan[day][shift] = [];
+                });
+            });
+            
+                         // PAZARTESI ZORLAMASI: Tüm sarkan kodları sadece pazartesi 8-4 için rezerve et
+             const stationList = Object.keys(stationGroups);
+             const sarkanCodeTracker = {}; // Hangi sarkan kodun hangi istasyona gittiğini takip et
+             const sarkanCodesOnlyMonday = {}; // Sarkan kodları sadece pazartesi için işaretle
+             const activeCodeStations = {}; // Hangi kodun hangi istasyonda aktif olduğunu takip et
+            
+            // Sarkan kodları pazartesi için özel ön-atama
+            let stationIndex = 0;
+            console.log('🔍 DEBUG: Tüm kodlar ve durumları:');
+            sortedCodes.forEach(code => {
+                const codeKey = code.Kod || code.kod;
+                const durum = code.F || code.f || code.Durum || code.durum || code.Status || code.status || code.veri || 'normal';
+                console.log(`  Kod: ${codeKey}, Durum: ${durum}, Öncelik: ${code.Öncelik || code.öncelik}`);
+                console.log(`    Raw F: "${code.F}", Raw f: "${code.f}", Raw Durum: "${code.Durum}", Raw durum: "${code.durum}", Raw veri: "${code.veri}"`);
+                
+                if (durum === 'sarkan') {
+                    const assignedStation = stationList[stationIndex % stationList.length];
+                    sarkanCodeTracker[codeKey] = assignedStation;
+                    sarkanCodesOnlyMonday[codeKey] = true; // Bu kod sadece pazartesi 8-4'te atanabilir
+                    stationIndex++;
+                    console.log(`🚨 SARKAN KOD ${codeKey} -> İstasyon ${assignedStation} PAZARTESI 8-4 REZERVE`);
+                }
+            });
+            console.log(`📊 DEBUG: Toplam ${stationIndex} sarkan kod bulundu`);
+            console.log(`🏭 DEBUG: Mevcut istasyonlar: ${stationList.join(', ')}`);
+            
+            // Her istasyon için kod dağıtımı
+            const stationIds = Object.keys(stationGroups).sort(); // İstasyonları sırala
+            
+            for (let dayIndex = 0; dayIndex < days.length; dayIndex++) {
+                const day = days[dayIndex];
+                
+                shifts.forEach(shiftTime => {
+                    // Her vardiyada tüm istasyonları işle
+                    stationIds.forEach(station => {
+                        const stationPersonnel = stationGroups[station];
+                        const shiftPersonnel = stationPersonnel.filter(p => {
+                            const vardiya = p.Vardiya || p.vardiya;
+                            return getShiftForVardiya(vardiya, selectedShift) === shiftTime;
+                        });
+                        
+                        shiftPersonnel.forEach(person => {
+                            const personName = person.Ad || person.ad;
+                            let totalPiecesForShift = 0;
+                            const assignments = [];
+                            
+                                                         // 1. İLK KOD ATAMA
+                             let assignedCode = getNextCodeForStation(station, globalCodeAssignments, globalCodeRemaining, sortedCodes, day, shiftTime, sarkanCodeTracker, sarkanCodesOnlyMonday, activeCodeStations);
+                            
+                            if (assignedCode && globalCodeRemaining[assignedCode] > 0) {
+                                const currentCode = sortedCodes.find(c => (c.Kod || c.kod) === assignedCode);
+                                
+                                // BAZ HESAPLAMA - HER VARDİYA İÇİN ORİJİNAL DEĞERDEN BAŞLA
+                                let baz = currentCode.Baz || currentCode.baz;
+                                
+                                // Mesaili varsa baz yarı yarıya artar
+                                if (selectedShift === 'm') {
+                                    baz = Math.ceil(baz * 1.5);
+                                }
+                                
+                                // KOD DEĞİŞİMİ KONTROLÜ - SADECE AYNI VARDİYA İÇİN
+                                const hasCodeChangeInCurrentShift = checkCodeChangeInCurrentShift(person, day, shiftTime, plan, assignedCode);
+                                
+                                if (hasCodeChangeInCurrentShift) {
+                                    baz = Math.max(1, baz - 1);
+                                }
+                                
+                                // Parça sayısı hesaplama
+                                const piecesPerUnit = currentCode['Parça Sayısı'] || currentCode.parça_sayısı || 1;
+                                
+                                // Üretilecek miktar hesapla
+                                let toProduce = Math.min(baz, globalCodeRemaining[assignedCode]);
+                                const totalPieces = toProduce * piecesPerUnit;
+                                
+                                // 28 parçayı geçmemesi için kontrol
+                                if (totalPieces > MAX_PIECES) {
+                                    toProduce = Math.floor(MAX_PIECES / piecesPerUnit);
+                                }
+                                
+                                if (toProduce > 0) {
+                                    const finalTotalPieces = toProduce * piecesPerUnit;
+                                    
+                                    const assignment = {
+                                        personel: personName,
+                                        kod: assignedCode,
+                                        adet: toProduce,
+                                        baz: baz,
+                                        parça_sayısı: piecesPerUnit,
+                                        toplam_parça: finalTotalPieces,
+                                        öncelik: currentCode.Öncelik || currentCode.öncelik,
+                                        istasyon: station,
+                                        kod_değişimi: hasCodeChangeInCurrentShift,
+                                        kalan: globalCodeRemaining[assignedCode] - toProduce,
+                                        vardiya_key: `${day}-${shiftTime}`,
+                                        original_baz: currentCode.Baz || currentCode.baz // Orijinal baz değerini sakla
+                                    };
+                                    
+                                    assignments.push(assignment);
+                                    globalCodeRemaining[assignedCode] -= toProduce;
+                                    totalPiecesForShift += finalTotalPieces;
+                                    
+                                                                         // 2. DÖNÜŞÜM KONTROLÜ
+                                     const codeFinished = globalCodeRemaining[assignedCode] === 0;
+                                     
+                                     // Kod bittiyse aktif istasyonlardan çıkar
+                                     if (codeFinished) {
+                                         delete activeCodeStations[assignedCode];
+                                         console.log(`✅ Kod ${assignedCode} tamamlandı, aktif istasyonlardan çıkarıldı`);
+                                     }
+                                    const needsMorePieces = totalPiecesForShift < MIN_PIECES;
+                                    
+                                    if (codeFinished && needsMorePieces) {
+                                                                                 // DÖNÜŞÜM: İKİNCİ KOD ARAYABİLİR  
+                                         let secondCode = getNextCodeForStation(station, globalCodeAssignments, globalCodeRemaining, sortedCodes, day, shiftTime, sarkanCodeTracker, sarkanCodesOnlyMonday, activeCodeStations);
+                                        
+                                        // PAZARTESİ ÖZEL KURAL: Sarkan koddan sonra kesinlikle sarkan kod verme
+                                        if (day === 'Pazartesi' && secondCode) {
+                                            const secondCodeData = sortedCodes.find(c => (c.Kod || c.kod) === secondCode);
+                                            const secondCodeDurum = secondCodeData ? (secondCodeData.F || secondCodeData.f || secondCodeData.Durum || secondCodeData.durum || secondCodeData.Status || secondCodeData.status || secondCodeData.veri || 'normal') : 'normal';
+                                            
+                                                                                         if (secondCodeDurum === 'sarkan') {
+                                                 console.log(`🚨 PAZARTESİ SARKAN→SARKAN ENGELLENDİ: ${assignedCode} → ${secondCode}`);
+                                                 // Normal kod ara
+                                                 let normalCode = findNormalCodeForStation(station, globalCodeAssignments, globalCodeRemaining, sortedCodes, day, shiftTime, sarkanCodeTracker, sarkanCodesOnlyMonday, activeCodeStations);
+                                                if (normalCode && globalCodeRemaining[normalCode] > 0) {
+                                                    secondCode = normalCode;
+                                                    console.log(`✅ Pazartesi normal kod bulundu: ${normalCode}`);
+                                                } else {
+                                                    secondCode = null;
+                                                    console.log(`❌ Pazartesi normal kod bulunamadı, dönüşüm iptal`);
+                                                }
+                                            }
+                                        }
+                                        
+                                                                                 // GENEL KURAL: Sarkan koddan sonra kesinlikle sarkan kod verme (tüm günler)
+                                         if (secondCode) {
+                                             const secondCodeData = sortedCodes.find(c => (c.Kod || c.kod) === secondCode);
+                                             const secondCodeDurum = secondCodeData ? (secondCodeData.F || secondCodeData.f || secondCodeData.Durum || secondCodeData.durum || secondCodeData.Status || secondCodeData.status || secondCodeData.veri || 'normal') : 'normal';
+                                             const firstCodeDurum = currentCode.F || currentCode.f || currentCode.Durum || currentCode.durum || currentCode.Status || currentCode.status || currentCode.veri || 'normal';
+                                             
+                                                                                          if (firstCodeDurum === 'sarkan' && secondCodeDurum === 'sarkan') {
+                                                 console.log(`🚨 GENEL SARKAN→SARKAN ENGELLENDİ: ${assignedCode} → ${secondCode}`);
+                                                 // Normal kod ara
+                                                 let normalCode = findNormalCodeForStation(station, globalCodeAssignments, globalCodeRemaining, sortedCodes, day, shiftTime, sarkanCodeTracker, sarkanCodesOnlyMonday, activeCodeStations);
+                                                if (normalCode && globalCodeRemaining[normalCode] > 0) {
+                                                    secondCode = normalCode;
+                                                    console.log(`✅ Genel normal kod bulundu: ${normalCode}`);
+                                                } else {
+                                                    secondCode = null;
+                                                    console.log(`❌ Genel normal kod bulunamadı, dönüşüm iptal`);
+                                                }
+                                            }
+                                        }
+                                        
+                                        // SON KONTROL: Eğer hala sarkan kod varsa, kesinlikle engelle
+                                        if (secondCode && sarkanCodesOnlyMonday[secondCode]) {
+                                            console.log(`🚨 SON KONTROL: Sarkan kod dönüşümde engellendi: ${secondCode}`);
+                                            secondCode = null;
+                                        }
+                                        
+                                        if (secondCode && globalCodeRemaining[secondCode] > 0) {
+                                            const secondCodeData = sortedCodes.find(c => (c.Kod || c.kod) === secondCode);
+                                            const firstCodeDurum = currentCode.F || currentCode.f || currentCode.Durum || currentCode.durum || currentCode.Status || currentCode.status || currentCode.veri || 'normal';
+                                            const secondCodeDurum = secondCodeData.F || secondCodeData.f || secondCodeData.Durum || secondCodeData.durum || secondCodeData.Status || secondCodeData.status || secondCodeData.veri || 'normal';
+                                            
+                                            // SARKAN KOD KONTROLÜ: Sarkan koddan sonra KESİNLİKLE sarkan kod verme
+                                            if (firstCodeDurum === 'sarkan' && secondCodeDurum === 'sarkan') {
+                                                console.log(`🚨 SARKAN→SARKAN ENGELLENDİ: ${assignedCode} → ${secondCode}`);
+                                                // Sarkan koddan sonra başka sarkan kod verme, normal kod ara
+                                                let normalCode = findNormalCodeForStation(station, globalCodeAssignments, globalCodeRemaining, sortedCodes, day, shiftTime, sarkanCodeTracker);
+                                                if (!normalCode || globalCodeRemaining[normalCode] <= 0) {
+                                                    // Normal kod bulunamadı, dönüşüm yapma - secondCode'u null yap
+                                                    secondCode = null;
+                                                    console.log(`❌ Normal kod bulunamadı, dönüşüm iptal`);
+                                                } else {
+                                                    // Normal kod bulundu, değişkenleri güncelle
+                                                    secondCode = normalCode;
+                                                    console.log(`✅ Normal kod bulundu: ${normalCode}`);
+                                                }
+                                            }
+                                            
+                                            // İkinci kod varsa ve geçerli ise işleme devam et
+                                            if (secondCode && globalCodeRemaining[secondCode] > 0) {
+                                                const updatedSecondCodeData = sortedCodes.find(c => (c.Kod || c.kod) === secondCode);
+                                                
+                                                if (updatedSecondCodeData) {
+                                                    // İkinci kod için ORİJİNAL BAZ
+                                                    let secondBaz = updatedSecondCodeData.Baz || updatedSecondCodeData.baz;
+                                            
+                                                    if (selectedShift === 'm') {
+                                                        secondBaz = Math.ceil(secondBaz * 1.5);
+                                                    }
+                                                
+                                                    // DÖNÜŞÜM İÇİN GEÇİCİ AZALTMA - sadece bu vardiya için
+                                                    const temporarySecondBaz = Math.max(1, secondBaz - 1);
+                                                
+                                                    // VARDİYA SÜRESİ HESABI
+                                                    const firstProduced = assignments[0].adet;
+                                                    let firstOriginalBaz = currentCode.Baz || currentCode.baz;
+                                                    if (selectedShift === 'm') {
+                                                        firstOriginalBaz = Math.ceil(firstOriginalBaz * 1.5);
+                                                    }
+                                                    
+                                                    // Kalan vardiya süresi ile ikinci koddan kaç adet dökebilir?
+                                                    const usedShiftRatio = firstProduced / firstOriginalBaz;
+                                                    const remainingShiftCapacity = Math.ceil(temporarySecondBaz * (1 - usedShiftRatio));
+                                                    
+                                                    const secondPiecesPerUnit = updatedSecondCodeData['Parça Sayısı'] || updatedSecondCodeData.parça_sayısı || 1;
+                                            
+                                                    let secondToProduce = Math.min(remainingShiftCapacity, globalCodeRemaining[secondCode]);
+                                                    const secondTotalPieces = secondToProduce * secondPiecesPerUnit;
+                                                    
+                                                    // 28 toplam parçayı geçmemesi için kontrol
+                                                    if (totalPiecesForShift + secondTotalPieces > MAX_PIECES) {
+                                                        const maxAllowed = Math.floor((MAX_PIECES - totalPiecesForShift) / secondPiecesPerUnit);
+                                                        secondToProduce = Math.max(0, maxAllowed);
+                                                    }
+                                                    
+                                                    if (secondToProduce > 0) {
+                                                        const secondFinalPieces = secondToProduce * secondPiecesPerUnit;
+                                                    
+                                                        const secondAssignment = {
+                                                            personel: personName,
+                                                            kod: secondCode,
+                                                            adet: secondToProduce,
+                                                            baz: temporarySecondBaz, // GEÇİCİ AZALTILMIŞ BAZ
+                                                            parça_sayısı: secondPiecesPerUnit,
+                                                            toplam_parça: secondFinalPieces,
+                                                            öncelik: updatedSecondCodeData.Öncelik || updatedSecondCodeData.öncelik,
+                                                            istasyon: station,
+                                                            kod_değişimi: true,
+                                                            kalan: globalCodeRemaining[secondCode] - secondToProduce,
+                                                            vardiya_key: `${day}-${shiftTime}`,
+                                                            donusum_kodlari: [assignedCode, secondCode],
+                                                            original_baz: updatedSecondCodeData.Baz || updatedSecondCodeData.baz, // ORİJİNAL BAZ DEĞER
+                                                            temporary_conversion: true // Bu bir dönüşüm ve geçici baz azaltması
+                                                        };
+                                                        
+                                                                                                                 assignments.push(secondAssignment);
+                                                         globalCodeRemaining[secondCode] -= secondToProduce;
+                                                         totalPiecesForShift += secondFinalPieces;
+                                                         
+                                                         // İkinci kod da bittiyse aktif istasyonlardan çıkar
+                                                         if (globalCodeRemaining[secondCode] === 0) {
+                                                             delete activeCodeStations[secondCode];
+                                                             console.log(`✅ İkinci kod ${secondCode} tamamlandı, aktif istasyonlardan çıkarıldı`);
+                                                         }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            // Vardiya atamalarını plana ekle
+                            assignments.forEach(assignment => {
+                                assignment.vardiya_toplam_parça = totalPiecesForShift;
+                                plan[day][shiftTime].push(assignment);
+                            });
+                        });
+                    });
+                });
+            }
+            
+            return plan;
+        }
+
+                 function findNormalCodeForStation(station, globalCodeAssignments, globalCodeRemaining, sortedCodes, currentDay = '', currentShift = '', sarkanCodeTracker = {}, sarkanCodesOnlyMonday = {}, activeCodeStations = {}) {
+            // Sadece normal kodları ara
+            for (const code of sortedCodes) {
+                const codeKey = code.Kod || code.kod;
+                const durum = code.F || code.f || code.Durum || code.durum || code.Status || code.status || code.veri || 'normal';
+                
+                                 // Normal kod mu ve kalan miktarı var mı? Aynı kod başka istasyonda aktif mi?
+                 if (durum === 'normal' && globalCodeRemaining[codeKey] > 0 && !activeCodeStations[codeKey]) {
+                    
+                    // PAZARTESİ GÜNÜ: Normal kod dönüşümde verilebilir (sarkan bittikten sonra)
+                    if (currentDay === 'Pazartesi') {
+                        // Pazartesi dönüşümde normal kod verilebilir - öncelik bu istasyona atanmış kodlara
+                        if (globalCodeAssignments[codeKey] === station) {
+                            return codeKey;
+                        } else if (!globalCodeAssignments[codeKey]) {
+                            // Atanmamış normal kod - bu istasyona atanabilir
+                            globalCodeAssignments[codeKey] = station;
+                            return codeKey;
+                        }
+                    } else {
+                        // DİĞER GÜNLER: Normal sistem
+                        if (!globalCodeAssignments[codeKey] || globalCodeAssignments[codeKey] === station) {
+                            if (!globalCodeAssignments[codeKey]) {
+                                globalCodeAssignments[codeKey] = station;
+                            }
+                            return codeKey;
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+                 function getNextCodeForStation(station, globalCodeAssignments, globalCodeRemaining, sortedCodes, currentDay = '', currentShift = '', sarkanCodeTracker = {}, sarkanCodesOnlyMonday = {}, activeCodeStations = {}) {
+            console.log(`🔍 getNextCodeForStation çağrıldı: İstasyon=${station}, Gün=${currentDay}, Vardiya=${currentShift}`);
+            
+            // Bu istasyonda devam eden kod var mı?
+            for (const [codeKey, assignedStation] of Object.entries(globalCodeAssignments)) {
+                if (assignedStation === station && globalCodeRemaining[codeKey] > 0) {
+                    const code = sortedCodes.find(c => (c.Kod || c.kod) === codeKey);
+                    const durum = code ? (code.F || code.f || code.Durum || code.durum || code.Status || code.status || code.veri || 'normal') : 'normal';
+                    
+                    console.log(`✅ Devam eden kod bulundu: ${codeKey} (${durum})`);
+                    // Devam eden kod öncelik (pazartesi dahil)
+                    return codeKey;
+                }
+            }
+            
+            // Devam eden kod yoksa, öncelikli yeni kod bul
+            for (const code of sortedCodes) {
+                const codeKey = code.Kod || code.kod;
+                const durum = code.F || code.f || code.Durum || code.durum || code.Status || code.status || code.veri || 'normal';
+                
+                                 // Kod atama kontrolü - aynı kod başka istasyonda aktif mi?
+                 if (globalCodeRemaining[codeKey] > 0 && !activeCodeStations[codeKey]) {
+                    
+                                         // PAZARTESİ GÜNÜ: SADECE SARKAN kodları SADECE İLK VARDİYADA atanır
+                     if (currentDay === 'Pazartesi') {
+                         const shifts = getShiftTimes(selectedShift);
+                         const firstShift = shifts[0]; // İlk vardiya (8-4)
+                         
+                         console.log(`📅 Pazartesi kontrolü: Vardiya=${currentShift}, İlk vardiya=${firstShift}, Kod=${codeKey}, Durum=${durum}`);
+                         
+                         // Sadece ilk vardiyada sarkan kodları başlat
+                         if (currentShift === firstShift) {
+                             if (durum === 'sarkan') {
+                                 // Bu sarkan kod bu istasyona rezerve edilmiş mi?
+                                 if (sarkanCodeTracker[codeKey] === station) {
+                                     console.log(`✅ Pazartesi 8-4: Sarkan kod ${codeKey} bu istasyona atanıyor`);
+                                     // İlk kez atanıyorsa global'e ekle
+                                     if (!globalCodeAssignments[codeKey]) {
+                                         globalCodeAssignments[codeKey] = station;
+                                     }
+                                     activeCodeStations[codeKey] = station; // Bu kodu aktif olarak işaretle
+                                     return codeKey;
+                                 } else {
+                                     console.log(`❌ Pazartesi 8-4: Sarkan kod ${codeKey} bu istasyona rezerve edilmemiş (rezerve: ${sarkanCodeTracker[codeKey]})`);
+                                 }
+                             } else {
+                                 // Normal kod - sarkan kodlar atandıktan sonra boş istasyonlara atanabilir
+                                 console.log(`✅ Pazartesi 8-4: Normal kod ${codeKey} boş istasyona atanıyor`);
+                                 if (!globalCodeAssignments[codeKey]) {
+                                     globalCodeAssignments[codeKey] = station;
+                                 }
+                                 activeCodeStations[codeKey] = station; // Bu kodu aktif olarak işaretle
+                                 return codeKey;
+                             }
+                         } else {
+                             // Pazartesi diğer vardiyalarda normal kodlar atanabilir
+                             if (durum === 'normal') {
+                                 console.log(`✅ Pazartesi ${currentShift}: Normal kod ${codeKey} atanıyor`);
+                                 if (!globalCodeAssignments[codeKey]) {
+                                     globalCodeAssignments[codeKey] = station;
+                                 }
+                                 activeCodeStations[codeKey] = station; // Bu kodu aktif olarak işaretle
+                                 return codeKey;
+                             }
+                         }
+                         // Pazartesi sarkan kod sadece 8-4'te atanır
+                         continue;
+                    } else {
+                                                 // DİĞER GÜNLER: Normal atama sistemi
+                         if (!globalCodeAssignments[codeKey]) {
+                             globalCodeAssignments[codeKey] = station;
+                             activeCodeStations[codeKey] = station; // Bu kodu aktif olarak işaretle
+                             return codeKey;
+                         } else if (globalCodeAssignments[codeKey] === station) {
+                             return codeKey;
+                         }
+                    }
+                }
+            }
+            
+            return null;
+        }
+
+        function checkCodeChangeInCurrentShift(person, currentDay, currentShiftTime, plan, currentCodeKey) {
+            const personName = person.Ad || person.ad;
+            const assignments = plan[currentDay][currentShiftTime] || [];
+            
+            // Aynı vardiyada bu personelin önceki atamalarını kontrol et
+            const personAssignments = assignments.filter(a => a.personel === personName);
+            
+            if (personAssignments.length > 0) {
+                // SADECE NORMAL ATAMALARI KONTROL ET - DÖNÜŞÜM ATAMALARINA BAKMA
+                const normalAssignments = personAssignments.filter(a => !a.temporary_conversion);
+                
+                if (normalAssignments.length > 0) {
+                    // Son NORMAL atanan kodu al (dönüşüm kodları hariç)
+                    const lastNormalAssignment = normalAssignments[normalAssignments.length - 1];
+                    const lastNormalCodeUsed = lastNormalAssignment.kod;
+                    
+                    if (lastNormalCodeUsed === currentCodeKey) {
+                        return false; // Aynı kod, baz azaltma yok
+                    } else {
+                        return true; // Farklı kod, baz azalt
+                    }
+                }
+            }
+            
+            // Bu vardiyada ilk atama, kod değişimi yok
+            return false;
+        }
+
+        function getShiftTimes(shiftType) {
+            switch(shiftType) {
+                case '1': return ['08:00-16:00'];
+                case '2': return ['08:00-16:00', '16:00-24:00'];
+                case '3': return ['08:00-16:00', '16:00-24:00', '24:00-08:00'];
+                case 'm': return ['08:00-20:00', '20:00-08:00'];
+                default: return ['08:00-16:00'];
+            }
+        }
+
+        function getShiftForVardiya(vardiya, shiftType) {
+            const shifts = getShiftTimes(shiftType);
+            const lowerVardiya = vardiya.toLowerCase();
+            
+            if (lowerVardiya === 'a') return shifts[0];
+            if (lowerVardiya === 'b') return shifts[1] || shifts[0];
+            if (lowerVardiya === 'c') return shifts[2] || shifts[0];
+            
+            return shifts[0];
+        }
+
+                 function displayProductionPlan(plan) {
+             const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+             const shifts = getShiftTimes(selectedShift);
+             
+             // Sorted codes'u burada da tanımla
+             const sortedCodes = [...planData].sort((a, b) => {
+                 const durumA = a.F || a.f || a.Durum || a.durum || a.Status || a.status || a.veri || 'normal';
+                 const durumB = b.F || b.f || b.Durum || b.durum || b.Status || b.status || b.veri || 'normal';
+                 const priorityA = a.Öncelik || a.öncelik || 999;
+                 const priorityB = b.Öncelik || b.öncelik || 999;
+                 
+                 // Sarkan kodları her zaman öncelikli
+                 if (durumA === 'sarkan' && durumB !== 'sarkan') return -1;
+                 if (durumA !== 'sarkan' && durumB === 'sarkan') return 1;
+                 
+                 // Aynı durumdaysalar öncelik sırasına göre
+                 return priorityA - priorityB;
+             });
+             
+             let html = '<h2>🍱 Japon Yemek Tepsisi Üretim Planı</h2>';
+             html += '<div class="bento-grid">';
+             
+             days.forEach(day => {
+                 html += `<div class="day-bento" data-day="${day}">
+                     <div class="day-header">
+                         <div class="day-title">${day}</div>
+                         <button class="lock-button" onclick="toggleLock('${day}')" data-day="${day}">
+                             🔒
+                         </button>
+                     </div>
+                     <div class="shift-sections">`;
+                 
+                 shifts.forEach(shift => {
+                     const assignments = plan[day][shift];
+                     html += `<div class="shift-section">
+                         <div class="shift-title">${shift}</div>
+                         <table class="production-table">
+                             <thead>
+                                 <tr>
+                                     <th>Kod</th>
+                                     <th>Adet</th>
+                                     <th>Dökülen</th>
+                                     <th>Personel</th>
+                                     <th>İstasyon</th>
+                                     <th>Parça</th>
+                                     <th>Öncelik</th>
+                                 </tr>
+                             </thead>
+                             <tbody>`;
+                     
+                     if (assignments.length > 0) {
+                         // Personel bazında grupla
+                         const personnelGroups = {};
+                         assignments.forEach(assignment => {
+                             if (!personnelGroups[assignment.personel]) {
+                                 personnelGroups[assignment.personel] = [];
+                             }
+                             personnelGroups[assignment.personel].push(assignment);
+                         });
+                         
+                         let totalPieces = 0;
+                         let totalAdet = 0;
+                         
+                         Object.entries(personnelGroups).forEach(([personName, personAssignments]) => {
+                             personAssignments.forEach((assignment, index) => {
+                                 // Sarkan kod kontrolü
+                                 const assignedCodeData = sortedCodes.find(c => (c.Kod || c.kod) === assignment.kod);
+                                 const sarkanDurum = assignedCodeData ? (assignedCodeData.F || assignedCodeData.f || assignedCodeData.Durum || assignedCodeData.durum || assignedCodeData.Status || assignedCodeData.status || assignedCodeData.veri || 'normal') : 'normal';
+                                 const sarkanClass = sarkanDurum === 'sarkan' ? 'sarkan-row' : '';
+                                 
+                                 totalPieces += assignment.toplam_parça;
+                                 totalAdet += assignment.adet;
+                                 
+                                                                   html += `<tr class="${sarkanClass}">
+                                     <td class="code-cell">${assignment.kod}</td>
+                                     <td>${assignment.adet}</td>
+                                     <td><input type="text" class="dokulen-input" data-day="${day}" data-shift="${shift}" data-person="${personName}" data-code="${assignment.kod}" placeholder="0" disabled onchange="updateProduction('${day}', '${shift}', '${personName}', '${assignment.kod}', this.value)"></td>
+                                     <td>${personName}</td>
+                                     <td class="station-cell">${assignment.istasyon}</td>
+                                     <td class="pieces-cell">${assignment.toplam_parça}</td>
+                                     <td class="priority-cell">${assignment.öncelik}</td>
+                                 </tr>`;
+                             });
+                         });
+                         
+                         // Toplam satırı
+                         html += `<tr class="total-row">
+                             <td><strong>TOPLAM</strong></td>
+                             <td><strong>${totalAdet}</strong></td>
+                             <td><strong id="total-dokulen-${day}-${shift}">0</strong></td>
+                             <td></td>
+                             <td></td>
+                             <td><strong>${totalPieces}</strong></td>
+                             <td></td>
+                         </tr>`;
+                     } else {
+                         html += `<tr><td colspan="7" style="text-align: center; color: #999;">Bu vardiyada üretim yok</td></tr>`;
+                     }
+                     
+                     html += `</tbody></table></div>`;
+                 });
+                 
+                 html += `</div></div>`;
+             });
+             
+             html += '</div>';
+             
+             document.getElementById('productionPlan').innerHTML = html;
+             
+             // Kilit durumlarını başlat
+             initializeLocks();
+         }
+
+        function updateDistributionSummary(plan) {
+            // Her kodun orijinal ve kalan miktarlarını hesapla
+            const codeStatus = {};
+            planData.forEach(code => {
+                const codeKey = code.Kod || code.kod;
+                codeStatus[codeKey] = {
+                    original: code.Adet || code.adet,
+                    remaining: 0,
+                    priority: code.Öncelik || code.öncelik,
+                    assigned: 0
+                };
+            });
+
+            // Global kod kalan miktarlarını yeniden hesapla
+            const globalCodeRemaining = {};
+            planData.forEach(code => {
+                const codeKey = code.Kod || code.kod;
+                globalCodeRemaining[codeKey] = code.Adet || code.adet;
+            });
+
+            // Plan üzerinden atanan miktarları hesapla
+            const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+            const shifts = getShiftTimes(selectedShift);
+            
+            days.forEach(day => {
+                shifts.forEach(shift => {
+                    const assignments = plan[day][shift] || [];
+                    assignments.forEach(assignment => {
+                        const codeKey = assignment.kod;
+                        if (codeStatus[codeKey]) {
+                            codeStatus[codeKey].assigned += assignment.adet;
+                        }
+                    });
+                });
+            });
+
+            // Her kod için kalan miktarı hesapla
+            Object.keys(codeStatus).forEach(codeKey => {
+                codeStatus[codeKey].remaining = codeStatus[codeKey].original - codeStatus[codeKey].assigned;
+            });
+
+            // İstatistikleri hesapla
+            const totalCodes = Object.keys(codeStatus).length;
+            let completedCodes = 0;
+            let partialCodes = 0;
+            let pendingCodes = 0;
+
+            const remainingCodesData = [];
+
+            Object.entries(codeStatus).forEach(([codeKey, status]) => {
+                if (status.remaining === 0) {
+                    completedCodes++;
+                } else if (status.assigned > 0) {
+                    partialCodes++;
+                    remainingCodesData.push({
+                        code: codeKey,
+                        status: 'partial',
+                        ...status
+                    });
+                } else {
+                    pendingCodes++;
+                    remainingCodesData.push({
+                        code: codeKey,
+                        status: 'pending',
+                        ...status
+                    });
+                }
+            });
+
+            // Dashboard istatistiklerini güncelle
+            document.getElementById('totalCodes').textContent = totalCodes;
+            document.getElementById('completedCodes').textContent = completedCodes;
+            document.getElementById('partialCodes').textContent = partialCodes;
+            document.getElementById('pendingCodes').textContent = pendingCodes;
+
+            // Dağıtılmayan kodları göster
+            if (remainingCodesData.length > 0) {
+                document.getElementById('remainingCodes').style.display = 'block';
+                displayRemainingCodes(remainingCodesData);
+            } else {
+                document.getElementById('remainingCodes').style.display = 'none';
+            }
+        }
+
+        function displayRemainingCodes(remainingCodesData) {
+            let html = '';
+
+            // Önceliğe göre sırala
+            remainingCodesData.sort((a, b) => a.priority - b.priority);
+
+            remainingCodesData.forEach(codeData => {
+                const progressPercentage = (codeData.assigned / codeData.original) * 100;
+                const statusClass = codeData.status;
+                const statusText = codeData.status === 'pending' ? 'Dağıtılmadı' : 'Kısmi Dağıtıldı';
+                const statusIcon = codeData.status === 'pending' ? '❌' : '⚠️';
+
+                html += `
+                    <div class="code-card ${statusClass}">
+                        <div class="code-header">
+                            <div class="code-name">${statusIcon} ${codeData.code}</div>
+                            <div class="code-priority">Öncelik ${codeData.priority}</div>
+                        </div>
+                        <div class="code-details">
+                            <div>📊 Toplam: ${codeData.original} adet</div>
+                            <div>✅ Dağıtılan: ${codeData.assigned} adet</div>
+                            <div>⏳ Kalan: ${codeData.remaining} adet</div>
+                            <div>📈 Durum: ${statusText}</div>
+                        </div>
+                        <div class="code-progress">
+                            <div class="progress-bar">
+                                <div class="progress-fill ${statusClass}" style="width: ${progressPercentage}%"></div>
+                            </div>
+                            <div class="progress-text">${progressPercentage.toFixed(1)}% tamamlandı</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('codesGrid').innerHTML = html;
+        }
+
+        // Excel export fonksiyonu
+        document.getElementById('exportExcel').addEventListener('click', function() {
+            if (!generatedPlan) {
+                alert('Önce üretim planı oluşturun!');
+                return;
+            }
+            exportToExcel(generatedPlan);
+        });
+
+        function exportToExcel(plan) {
+            const workbook = XLSX.utils.book_new();
+            const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+            const shifts = getShiftTimes(selectedShift);
+            
+            // Her vardiya için ayrı sheet oluştur (tüm hafta)
+            shifts.forEach((shift, shiftIndex) => {
+                const shiftClean = shift.replace(/:/g, '').replace(/-/g, '_');
+                const sheetName = `Vardiya_${shiftClean}`;
+                const sheetData = createWeeklyShiftData(days, shift, plan);
+                
+                if (sheetData.length > 3) { // En az başlık + 1 satır varsa sheet oluştur
+                    const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
+                    
+                    // Sütun genişlikleri ayarla
+                    worksheet['!cols'] = [
+                        {wch: 12},  // Gün
+                        {wch: 8},   // Kod
+                        {wch: 6},   // Adet
+                        {wch: 8},   // Dökülen
+                        {wch: 20},  // Personel
+                        {wch: 10},  // İstasyon
+                        {wch: 8},   // Parça
+                        {wch: 8}    // Öncelik
+                    ];
+                    
+                    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+                }
+            });
+            
+            // Excel dosyasını indir
+            const today = new Date();
+            const dateStr = today.toISOString().slice(0, 10);
+            const filename = `Haftalik_Uretim_Plani_${dateStr}.xlsx`;
+            XLSX.writeFile(workbook, filename);
+        }
+
+        function createWeeklyShiftData(days, shift, plan) {
+            const data = [];
+            
+            // Başlık
+            data.push([`${shift} VARDİYASI - HAFTALIK PLAN`]);
+            data.push([]);
+            
+            // Tablo başlıkları
+            data.push(['GÜN', 'KOD', 'ADET', 'DÖKÜLEN', 'PERSONEL', 'İSTASYON', 'PARÇA', 'ÖNCELİK']);
+            
+            days.forEach(day => {
+                const assignments = plan[day][shift] || [];
+                
+                if (assignments.length > 0) {
+                    // Gün başlığı satırı
+                    data.push([]);
+                    data.push([`--- ${day.toUpperCase()} ---`]);
+                    
+                    // Personel bazında grupla
+                    const personnelGroups = {};
+                    assignments.forEach(assignment => {
+                        if (!personnelGroups[assignment.personel]) {
+                            personnelGroups[assignment.personel] = [];
+                        }
+                        personnelGroups[assignment.personel].push(assignment);
+                    });
+                    
+                    // Her personel için satırlar ekle
+                    Object.entries(personnelGroups).forEach(([personName, personAssignments]) => {
+                        personAssignments.forEach((assignment, index) => {
+                            // İlk atamada gün adını göster, diğerlerinde boş bırak
+                            const dayCell = index === 0 && Object.keys(personnelGroups).indexOf(personName) === 0 ? day : '';
+                            
+                            data.push([
+                                dayCell,
+                                assignment.kod,
+                                assignment.adet,
+                                '', // Boş dökülen kolonu
+                                personName,
+                                assignment.istasyon,
+                                assignment.toplam_parça,
+                                assignment.öncelik
+                            ]);
+                        });
+                    });
+                }
+            });
+            
+            return data;
+        }
+
+        function createSheetData(day, shift, assignments) {
+            const data = [];
+            
+            // Başlık
+            data.push([`${day.toUpperCase()} - ${shift} VARDİYASI`]);
+            data.push([]);
+            
+            // Tablo başlıkları
+            data.push(['KOD', 'ADET', 'DÖKÜLEN', 'PERSONEL', 'İSTASYON', 'PARÇA', 'ÖNCELİK']);
+            
+            // Personel bazında grupla
+            const personnelGroups = {};
+            assignments.forEach(assignment => {
+                if (!personnelGroups[assignment.personel]) {
+                    personnelGroups[assignment.personel] = [];
+                }
+                personnelGroups[assignment.personel].push(assignment);
+            });
+            
+            // Her personel için satırlar ekle
+            Object.entries(personnelGroups).forEach(([personName, personAssignments]) => {
+                personAssignments.forEach(assignment => {
+                    data.push([
+                        assignment.kod,
+                        assignment.adet,
+                        '', // Boş dökülen kolonu
+                        personName,
+                        assignment.istasyon,
+                        assignment.toplam_parça,
+                        assignment.öncelik
+                    ]);
+                });
+                
+                // Personel grupları arasında boş satır
+                data.push([]);
+            });
+            
+            return data;
+        }
+
+        // Yazdırma
+        document.getElementById('printPlan').addEventListener('click', function() {
+            window.print();
+        });
+
+                 // Kilit sistemi ve üretim takibi
+         let lockStates = {};
+         let productionData = {};
+
+         function initializeLocks() {
+             const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+             days.forEach(day => {
+                 if (!lockStates[day]) {
+                     lockStates[day] = true; // Başlangıçta kilitli
+                 }
+                 updateLockButton(day);
+             });
+         }
+
+         function toggleLock(day) {
+             lockStates[day] = !lockStates[day];
+             updateLockButton(day);
+             updateInputStates(day);
+         }
+
+         function updateLockButton(day) {
+             const button = document.querySelector(`[data-day="${day}"]`);
+             if (button) {
+                 if (lockStates[day]) {
+                     button.innerHTML = '🔒';
+                     button.classList.remove('unlocked');
+                 } else {
+                     button.innerHTML = '🔓';
+                     button.classList.add('unlocked');
+                 }
+             }
+         }
+
+         function updateInputStates(day) {
+             const inputs = document.querySelectorAll(`[data-day="${day}"] .dokulen-input`);
+             inputs.forEach(input => {
+                 input.disabled = lockStates[day];
+             });
+         }
+
+         function updateProduction(day, shift, person, code, value) {
+             const dokulenValue = parseInt(value) || 0;
+             
+             // Üretim verisini sakla
+             if (!productionData[day]) productionData[day] = {};
+             if (!productionData[day][shift]) productionData[day][shift] = {};
+             if (!productionData[day][shift][person]) productionData[day][shift][person] = {};
+             
+             productionData[day][shift][person][code] = dokulenValue;
+             
+             // Toplam dökülen miktarı güncelle
+             updateTotalDokulen(day, shift);
+             
+             // Gelecekteki planları güncelle
+             updateFuturePlans(day, shift, person, code, dokulenValue);
+             
+             console.log(`📊 Üretim güncellendi: ${day} ${shift} - ${person} - ${code} = ${dokulenValue}`);
+         }
+
+         function updateTotalDokulen(day, shift) {
+             const inputs = document.querySelectorAll(`[data-day="${day}"][data-shift="${shift}"] .dokulen-input`);
+             let total = 0;
+             
+             inputs.forEach(input => {
+                 total += parseInt(input.value) || 0;
+             });
+             
+             const totalElement = document.getElementById(`total-dokulen-${day}-${shift}`);
+             if (totalElement) {
+                 totalElement.textContent = total;
+             }
+         }
+
+         function updateFuturePlans(day, shift, person, code, dokulenValue) {
+             // Bu fonksiyon gelecekteki planları güncelleyecek
+             console.log(`🔄 Gelecek planlar güncellenecek: ${code} için ${dokulenValue} adet döküldü`);
+             
+             // Kodun orijinal miktarını bul
+             const originalCode = planData.find(c => (c.Kod || c.kod) === code);
+             if (!originalCode) return;
+             
+             const originalAmount = originalCode.Adet || originalCode.adet;
+             const remainingAmount = originalAmount - dokulenValue;
+             
+             console.log(`📊 Kod ${code}: Orijinal ${originalAmount}, Dökülen ${dokulenValue}, Kalan ${remainingAmount}`);
+             
+             // Eğer kalan miktar 0'dan küçükse, gelecekteki planları güncelle
+             if (remainingAmount < 0) {
+                 console.log(`⚠️ Kod ${code} için fazla üretim! Gelecekteki planlar güncellenecek.`);
+                 
+                 // Burada gelecekteki planları yeniden hesaplayabiliriz
+                 // Örneğin: generateProductionPlan() fonksiyonunu çağırabiliriz
+                 
+                 // Şimdilik sadece uyarı gösterelim
+                 showNotification(`Kod ${code} için fazla üretim! Gelecekteki planlar güncellenecek.`, 'warning');
+             }
+         }
+
+         function showNotification(message, type = 'info') {
+             // Basit bir bildirim sistemi
+             const notification = document.createElement('div');
+             notification.style.cssText = `
+                 position: fixed;
+                 top: 20px;
+                 right: 20px;
+                 background: ${type === 'warning' ? '#f39c12' : '#3498db'};
+                 color: white;
+                 padding: 15px 20px;
+                 border-radius: 8px;
+                 z-index: 1000;
+                 box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                 animation: slideIn 0.3s ease;
+             `;
+             notification.textContent = message;
+             
+             document.body.appendChild(notification);
+             
+             setTimeout(() => {
+                 notification.style.animation = 'slideOut 0.3s ease';
+                 setTimeout(() => {
+                     document.body.removeChild(notification);
+                 }, 300);
+             }, 3000);
+         }
+
+         // Drag & Drop
+         document.addEventListener('DOMContentLoaded', function() {
+            const fileUpload = document.querySelector('.file-upload');
+            
+            fileUpload.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                fileUpload.style.borderColor = '#2980b9';
+                fileUpload.style.backgroundColor = '#f8f9fa';
+            });
+            
+            fileUpload.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                fileUpload.style.borderColor = '#3498db';
+                fileUpload.style.backgroundColor = 'white';
+            });
+            
+            fileUpload.addEventListener('drop', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                fileUpload.style.borderColor = '#3498db';
+                fileUpload.style.backgroundColor = 'white';
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    document.getElementById('excelFile').files = files;
+                    document.getElementById('excelFile').dispatchEvent(new Event('change'));
+                }
+            });
+        });
+    </script>
+</body>
+</html>

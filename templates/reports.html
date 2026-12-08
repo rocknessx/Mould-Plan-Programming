@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+
+{% block title %}Verimlilik ve Performans Raporu{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card { border-radius: 15px; border: none; transition: transform 0.3s; }
+    .stat-card:hover { transform: translateY(-5px); }
+    .percentage-circle {
+        width: 80px; height: 80px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: bold; font-size: 1.2rem; margin: 0 auto;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="page-title mb-0"><i class="fas fa-chart-line me-2 text-primary"></i>Verimlilik ve Performans Analizi</h3>
+</div>
+
+<!-- Filtreler -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-bold small">Başlangıç Tarihi</label>
+                <input type="date" id="startDate" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold small">Bitiş Tarihi</label>
+                <input type="date" id="endDate" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold small">Personel Filtresi</label>
+                <select id="filterPersonnel" class="form-select">
+                    <option value="">Tüm Personeller</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-primary w-100" onclick="loadReport()">
+                    <i class="fas fa-sync-alt me-2"></i>Raporu Güncelle
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Özet Kartları -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card shadow-sm bg-white border-start border-primary border-5">
+            <div class="card-body text-center py-4">
+                <div class="text-muted small fw-bold text-uppercase mb-2">Genel Verimlilik</div>
+                <div id="overallEffCircle" class="percentage-circle bg-primary bg-opacity-10 text-primary mb-2">0%</div>
+                <div class="progress mt-3" style="height: 6px;">
+                    <div id="overallEffBar" class="progress-bar bg-primary" role="progressbar" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card shadow-sm bg-white border-start border-success border-5 text-center py-4">
+            <div class="card-body">
+                <div class="text-muted small fw-bold text-uppercase mb-2">Hedeflenen Toplam</div>
+                <h2 id="totalPlanned" class="text-success fw-bold">0</h2>
+                <div class="small text-muted">Adet Üretim</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card shadow-sm bg-white border-start border-info border-5 text-center py-4">
+            <div class="card-body">
+                <div class="text-muted small fw-bold text-uppercase mb-2">Gerçekleşen Toplam</div>
+                <h2 id="totalProduced" class="text-info fw-bold">0</h2>
+                <div class="small text-muted">Adet Üretim</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <!-- Grafik -->
+    <div class="col-md-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-chart-area text-primary me-2"></i>Günlük Verimlilik Trendi</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="efficiencyChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Personel Listesi -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-users text-secondary me-2"></i>Personel Performansı</h5>
+            </div>
+            <div class="card-body p-0" style="max-height: 400px; overflow-y: auto;">
+                <div id="personnelList" class="list-group list-group-flush">
+                    <!-- JS Fill -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Kod Bazlı Detay -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h5 class="mb-0 fw-bold"><i class="fas fa-barcode text-dark me-2"></i>Üretim Kodu (Kalıp) Bazlı Verimlilik</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="codeEffTable">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Üretim Kodu</th>
+                        <th class="text-center">Hedef Adet</th>
+                        <th class="text-center">Gerçekleşen Adet</th>
+                        <th class="text-center">Verimlilik</th>
+                        <th class="pe-4" style="width: 200px;">İlerleme</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- JS Fill -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    let efficiencyChart = null;
+
+    $(document).ready(function() {
+        // Tarihleri ayarla (Son 30 gün varsayılan)
+        let end = new Date();
+        let start = new Date();
+        start.setDate(end.getDate() - 30);
+        
+        document.getElementById('endDate').valueAsDate = end;
+        document.getElementById('startDate').valueAsDate = start;
+
+        loadPersonnelOptions();
+        loadReport();
+    });
+
+    function loadPersonnelOptions() {
+        $.get('/api/personnel', function(data) {
+            let html = '<option value="">Tüm Personeller</option>';
+            data.forEach(p => {
+                if(p.is_active) {
+                    html += `<option value="${p.id}">${p.name} ${p.surname}</option>`;
+                }
+            });
+            $('#filterPersonnel').html(html);
+        });
+    }
+
+    function loadReport() {
+        const start = $('#startDate').val();
+        const end = $('#endDate').val();
+        const pid = $('#filterPersonnel').val();
+
+        if(!start || !end) {
+            Swal.fire('Uyarı', 'Lütfen tarih aralığı seçiniz!', 'warning');
+            return;
+        }
+
+        let qs = `start_date=${start}&end_date=${end}`;
+        if(pid) qs += `&personnel_id=${pid}`;
+
+        $.get(`/api/reports/efficiency?${qs}`, function(data) {
+            // Özetler
+            $('#totalPlanned').text(data.summary.planned.toLocaleString());
+            $('#totalProduced').text(data.summary.produced.toLocaleString());
+            $('#overallEffCircle').text(data.summary.efficiency + '%');
+            $('#overallEffBar').css('width', data.summary.efficiency + '%');
+
+            // Grafik
+            renderChart(data.chart);
+
+            // Personel Listesi
+            renderPersonnelList(data.personnel);
+
+            // Kod Bazlı Tablo
+            renderCodeTable(data.codes);
+        });
+    }
+
+    function renderChart(chartData) {
+        const ctx = document.getElementById('efficiencyChart').getContext('2d');
+        
+        if (efficiencyChart) {
+            efficiencyChart.destroy();
+        }
+
+        const labels = chartData.map(d => d.date);
+        const values = chartData.map(d => d.efficiency);
+
+        efficiencyChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Günlük Verimlilik (%)',
+                    data: values,
+                    borderColor: '#0ea5e9',
+                    backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#0ea5e9'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 120,
+                        ticks: { callback: value => '%' + value }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
+
+    function renderPersonnelList(personnel) {
+        let html = '';
+        if(personnel.length === 0) {
+            html = '<div class="p-3 text-center text-muted small">Veri bulunamadı.</div>';
+        }
+        personnel.forEach(p => {
+            let colorClass = p.efficiency >= 90 ? 'text-success' : (p.efficiency >= 70 ? 'text-warning' : 'text-danger');
+            html += `
+                <div class="list-group-item d-flex justify-content-between align-items-center py-3">
+                    <span class="fw-bold"><i class="fas fa-user-circle me-2 text-muted"></i>${p.name}</span>
+                    <span class="badge rounded-pill ${p.efficiency >= 90 ? 'bg-success' : 'bg-primary'} bg-opacity-10 ${colorClass}">${p.efficiency}%</span>
+                </div>
+            `;
+        });
+        $('#personnelList').html(html);
+    }
+
+    function renderCodeTable(codes) {
+        let html = '';
+        if(codes.length === 0) {
+            html = '<tr><td colspan="5" class="text-center py-4 text-muted">Veri bulunamadı.</td></tr>';
+        }
+        codes.forEach(c => {
+            let bgClass = c.efficiency >= 90 ? 'bg-success' : (c.efficiency >= 70 ? 'bg-primary' : 'bg-warning');
+            html += `
+                <tr>
+                    <td class="ps-4 fw-bold">${c.code}</td>
+                    <td class="text-center">${c.planned}</td>
+                    <td class="text-center">${c.produced}</td>
+                    <td class="text-center fw-bold text-primary">${c.efficiency}%</td>
+                    <td class="pe-4">
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar ${bgClass}" role="progressbar" style="width: ${Math.min(100, c.efficiency)}%"></div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        $('#codeEffTable tbody').html(html);
+    }
+</script>
+{% endblock %}

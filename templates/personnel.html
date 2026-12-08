@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="page-title"><i class="fas fa-user-hard-hat me-2 text-primary"></i> Personel Yönetimi</h3>
+    <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#personnelModal" onclick="openModal()">
+        <i class="fas fa-plus me-1"></i> Yeni Personel
+    </button>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body bg-light">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" class="form-control border-start-0" id="searchName" placeholder="İsimle Ara..." onkeyup="filterPersonnel()">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-clock text-muted"></i></span>
+                    <select class="form-select border-start-0" id="filterShift" onchange="filterPersonnel()">
+                        <option value="">Tüm Vardiyalar</option>
+                        <option value="A">Vardiya A</option>
+                        <option value="B">Vardiya B</option>
+                        <option value="C">Vardiya C</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-cog text-muted"></i></span>
+                    <select class="form-select border-start-0" id="filterMachine" onchange="filterPersonnel()">
+                        <option value="">Tüm İstasyonlar</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="personnelTable">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Ad</th>
+                        <th>Soyad</th>
+                        <th>Uzmanlık / Pozisyon</th>
+                        <th>Vardiya</th>
+                        <th>İstasyon</th>
+                        <th>Durum</th>
+                        <th class="text-end pe-4">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- JS ile doldurulacak -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="personnelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Personel Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="personnelForm">
+                    <input type="hidden" id="p_id">
+                    <div class="mb-3">
+                        <label class="form-label">Ad</label>
+                        <input type="text" class="form-control" id="p_name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Soyad</label>
+                        <input type="text" class="form-control" id="p_surname" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Pozisyon</label>
+                        <input type="text" class="form-control" id="p_position" value="Operatör">
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Varsayılan Vardiya</label>
+                            <select class="form-select" id="p_shift">
+                                <option value="">Seçiniz</option>
+                                <option value="A">Vardiya A</option>
+                                <option value="B">Vardiya B</option>
+                                <option value="C">Vardiya C</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Varsayılan İstasyon</label>
+                            <select class="form-select" id="p_machine">
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="p_active" checked>
+                        <label class="form-check-label">Aktif (Üretimde Çalışabilir)</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary" onclick="savePersonnel()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const API_URL = '/api/personnel';
+    let allMachines = [];
+
+    $(document).ready(function() {
+        $.get('/api/machines', function(machines) {
+            allMachines = machines;
+            let mOpts = '<option value="">Seçiniz</option>';
+            let fOpts = '<option value="">Tüm İstasyonlar</option>';
+            machines.forEach(m => {
+                mOpts += `<option value="${m.id}">${m.name} (${m.code})</option>`;
+                fOpts += `<option value="${m.id}">${m.name} (${m.code})</option>`;
+            });
+            $('#p_machine').html(mOpts);
+            $('#filterMachine').html(fOpts);
+            loadPersonnel();
+        });
+    });
+
+    function getMachineName(id) {
+        if(!id) return "-";
+        let m = allMachines.find(x => x.id === id);
+        return m ? m.name : "-";
+    }
+
+    function loadPersonnel() {
+        $.get(API_URL, function(data) {
+            let tbody = '';
+            if(data.length === 0){
+                tbody = '<tr><td colspan="5" class="text-center py-4 text-muted">Kayıtlı personel bulunamadı.</td></tr>';
+            }
+            data.forEach(p => {
+                let statusBadge = p.is_active ? 
+                    '<span class="badge bg-success bg-opacity-10 text-success border border-success">Aktif</span>' : 
+                    '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger">Pasif</span>';
+                
+                let shiftDisplay = p.default_shift ? `Vardiya ${p.default_shift}` : '-';
+                let machineDisplay = getMachineName(p.default_machine_id);
+                
+                let pNameLower = (p.name + " " + p.surname).toLowerCase();
+                let pShift = p.default_shift || "";
+                let pMachineId = p.default_machine_id || "";
+                
+                tbody += `
+                    <tr class="personnel-row" data-name="${pNameLower}" data-shift="${pShift}" data-machine="${pMachineId}">
+                        <td class="ps-4 fw-medium">${p.name}</td>
+                        <td>${p.surname}</td>
+                        <td><span class="badge bg-light text-dark border">${p.position}</span></td>
+                        <td><span class="badge bg-secondary">${shiftDisplay}</span></td>
+                        <td><span class="badge bg-info text-dark">${machineDisplay}</span></td>
+                        <td>${statusBadge}</td>
+                        <td class="text-end pe-4">
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick='editPersonnel(${JSON.stringify(p)})'><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deletePersonnel(${p.id})"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+            $('#personnelTable tbody').html(tbody);
+            filterPersonnel(); // Apply filters if any
+        });
+    }
+
+    function filterPersonnel() {
+        let sName = $('#searchName').val().toLowerCase();
+        let sShift = $('#filterShift').val();
+        let sMachine = $('#filterMachine').val();
+        
+        $('.personnel-row').each(function() {
+            let name = $(this).data('name');
+            let shift = String($(this).data('shift'));
+            let machine = String($(this).data('machine'));
+            
+            let matchName = name.includes(sName);
+            let matchShift = sShift === "" || shift === sShift;
+            let matchMachine = sMachine === "" || machine === sMachine;
+            
+            if(matchName && matchShift && matchMachine) {
+                $(this).show();
+            } else {
+                $(this).hide();
+            }
+        });
+    }
+
+    function openModal() {
+        $('#p_id').val('');
+        $('#personnelForm')[0].reset();
+        $('#p_active').prop('checked', true);
+        $('#p_shift').val('');
+        $('#p_machine').val('');
+        $('#modalTitle').text('Yeni Personel Ekle');
+    }
+
+    function editPersonnel(p) {
+        $('#p_id').val(p.id);
+        $('#p_name').val(p.name);
+        $('#p_surname').val(p.surname);
+        $('#p_position').val(p.position);
+        $('#p_shift').val(p.default_shift || '');
+        $('#p_machine').val(p.default_machine_id || '');
+        $('#p_active').prop('checked', p.is_active);
+        $('#modalTitle').text('Personel Düzenle');
+        $('#personnelModal').modal('show');
+    }
+
+    function savePersonnel() {
+        if(!$('#personnelForm')[0].checkValidity()) {
+            $('#personnelForm')[0].reportValidity();
+            return;
+        }
+
+        let pid = $('#p_id').val();
+        let payload = {
+            name: $('#p_name').val(),
+            surname: $('#p_surname').val(),
+            position: $('#p_position').val(),
+            default_shift: $('#p_shift').val() || null,
+            default_machine_id: $('#p_machine').val() ? parseInt($('#p_machine').val()) : null,
+            is_active: $('#p_active').is(':checked')
+        };
+
+        if(pid) {
+            // Update
+            $.ajax({
+                url: API_URL + '/' + pid,
+                type: 'PUT',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function() {
+                    $('#personnelModal').modal('hide');
+                    loadPersonnel();
+                    Swal.fire({icon: 'success', title: 'Güncellendi', showConfirmButton: false, timer: 1500});
+                }
+            });
+        } else {
+            // Create
+            $.ajax({
+                url: API_URL,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function() {
+                    $('#personnelModal').modal('hide');
+                    loadPersonnel();
+                    Swal.fire({icon: 'success', title: 'Eklendi', showConfirmButton: false, timer: 1500});
+                }
+            });
+        }
+    }
+
+    function deletePersonnel(id) {
+        Swal.fire({
+            title: 'Emin misiniz?',
+            text: "Bu personeli silmek istediğinize emin misiniz?",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Evet, Sil!',
+            cancelButtonText: 'İptal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: API_URL + '/' + id,
+                    type: 'DELETE',
+                    success: function() {
+                        loadPersonnel();
+                        Swal.fire({icon: 'success', title: 'Silindi', showConfirmButton: false, timer: 1500});
+                    }
+                });
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="page-title"><i class="fas fa-boxes me-2 text-primary"></i> Parça Tanımları (Kütüphane)</h3>
+    <div>
+        <button class="btn btn-outline-success border-2 shadow-sm me-2" onclick="downloadTemplate()">
+            <i class="fas fa-file-download me-1"></i> Şablon İndir
+        </button>
+        <button class="btn btn-success shadow-sm me-2" onclick="document.getElementById('excelUpload').click()">
+            <i class="fas fa-file-upload me-1"></i> Excel'den Yükle
+        </button>
+        <input type="file" id="excelUpload" style="display:none" accept=".xlsx,.xls" onchange="uploadExcel(this)">
+        <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#partModal" onclick="openModal()">
+            <i class="fas fa-plus me-1"></i> Yeni Parça Tanımı
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body bg-light">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" class="form-control border-start-0" id="searchCode" placeholder="Kod veya Açıklama ile Ara..." onkeyup="filterParts()">
+                </div>
+            </div>
+            <div class="col-md-6 text-end">
+                <p class="mb-0 text-muted small mt-2">Bu bölümdeki tanımlar üretim planlama (Excel) sürecinden bağımsızdır.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="partsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Parça Kodu</th>
+                        <th>Açıklama</th>
+                        <th>Baz Adedi</th>
+                        <th>Parça Sayısı</th>
+                        <th>Kayıt Tarihi</th>
+                        <th class="text-end pe-4">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- JS ile doldurulacak -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="partModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Parça Tanımı Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="partForm">
+                    <input type="hidden" id="pm_id">
+                    <div class="mb-3">
+                        <label class="form-label">Parça Kodu</label>
+                        <input type="text" class="form-control" id="pm_code" required placeholder="Örn: P-1001">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Açıklama</label>
+                        <input type="text" class="form-control" id="pm_description" placeholder="Parça açıklaması...">
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Baz Adedi</label>
+                            <input type="number" class="form-control" id="pm_baz" value="1" min="1" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Parça Sayısı</label>
+                            <input type="number" class="form-control" id="pm_piece_count" value="1" min="1" required>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary" onclick="savePart()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const API_URL = '/api/product_master';
+
+    $(document).ready(function() {
+        loadParts();
+    });
+
+    function loadParts() {
+        $.get(API_URL, function(data) {
+            let tbody = '';
+            if(data.length === 0){
+                tbody = '<tr><td colspan="6" class="text-center py-4 text-muted">Kayıtlı parça tanımı bulunamadı.</td></tr>';
+            }
+            data.forEach(p => {
+                let dateStr = p.created_at ? new Date(p.created_at).toLocaleDateString('tr-TR') : '-';
+                
+                tbody += `
+                    <tr class="part-row" data-search="${(p.code + " " + (p.description || "")).toLowerCase()}">
+                        <td class="ps-4 fw-bold text-primary">${p.code}</td>
+                        <td>${p.description || '-'}</td>
+                        <td><span class="badge bg-light text-dark border">${p.baz}</span></td>
+                        <td><span class="badge bg-info text-dark">${p.piece_count}</span></td>
+                        <td><small class="text-muted">${dateStr}</small></td>
+                        <td class="text-end pe-4">
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick='editPart(${JSON.stringify(p)})'><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deletePart(${p.id})"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+            $('#partsTable tbody').html(tbody);
+        });
+    }
+
+    function downloadTemplate() {
+        window.location.href = API_URL + '/download_template';
+    }
+
+    function uploadExcel(input) {
+        if (!input.files || !input.files[0]) return;
+        
+        let formData = new FormData();
+        formData.append('file', input.files[0]);
+        
+        Swal.fire({
+            title: 'Yükleniyor...',
+            text: 'Excel verileri işleniyor, lütfen bekleyin.',
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+        
+        $.ajax({
+            url: API_URL + '/upload_excel',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(res) {
+                Swal.fire({ icon: 'success', title: 'Başarılı', text: res.message });
+                loadParts();
+                input.value = ''; // Reset input
+            },
+            error: function(err) {
+                let msg = 'Excel yüklenirken bir hata oluştu!';
+                if (err.responseJSON && err.responseJSON.detail) {
+                    msg = 'Hata: ' + err.responseJSON.detail;
+                }
+                Swal.fire({ icon: 'error', title: 'Hata', text: msg });
+                input.value = '';
+            }
+        });
+    }
+
+    function filterParts() {
+        let keyword = $('#searchCode').val().toLowerCase();
+        $('.part-row').each(function() {
+            let searchData = $(this).data('search');
+            if(searchData.includes(keyword)) {
+                $(this).show();
+            } else {
+                $(this).hide();
+            }
+        });
+    }
+
+    function openModal() {
+        $('#pm_id').val('');
+        $('#partForm')[0].reset();
+        $('#modalTitle').text('Yeni Parça Tanımı Ekle');
+    }
+
+    function editPart(p) {
+        $('#pm_id').val(p.id);
+        $('#pm_code').val(p.code);
+        $('#pm_description').val(p.description);
+        $('#pm_baz').val(p.baz);
+        $('#pm_piece_count').val(p.piece_count);
+        $('#modalTitle').text('Parça Tanımı Düzenle');
+        $('#partModal').modal('show');
+    }
+
+    function savePart() {
+        if(!$('#partForm')[0].checkValidity()) {
+            $('#partForm')[0].reportValidity();
+            return;
+        }
+
+        let pid = $('#pm_id').val();
+        let payload = {
+            code: $('#pm_code').val(),
+            description: $('#pm_description').val(),
+            baz: parseInt($('#pm_baz').val()),
+            piece_count: parseInt($('#pm_piece_count').val())
+        };
+
+        if(pid) {
+            $.ajax({
+                url: API_URL + '/' + pid,
+                type: 'PUT',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function() {
+                    $('#partModal').modal('hide');
+                    loadParts();
+                    Swal.fire({icon: 'success', title: 'Güncellendi', showConfirmButton: false, timer: 1500});
+                }
+            });
+        } else {
+            $.ajax({
+                url: API_URL,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function() {
+                    $('#partModal').modal('hide');
+                    loadParts();
+                    Swal.fire({icon: 'success', title: 'Eklendi', showConfirmButton: false, timer: 1500});
+                },
+                error: function(err) {
+                    Swal.fire({icon: 'error', title: 'Hata', text: 'Bu kod zaten kayıtlı olabilir!'});
+                }
+            });
+        }
+    }
+
+    function deletePart(id) {
+        Swal.fire({
+            title: 'Emin misiniz?',
+            text: "Bu parça tanımını silmek istediğinize emin misiniz?",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Evet, Sil!',
+            cancelButtonText: 'İptal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: API_URL + '/' + id,
+                    type: 'DELETE',
+                    success: function() {
+                        loadParts();
+                        Swal.fire({icon: 'success', title: 'Silindi', showConfirmButton: false, timer: 1500});
+                    }
+                });
+            }
+        });
+    }
+</script>
+{% endblock %}

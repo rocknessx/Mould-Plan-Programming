@@ -1,0 +1,441 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+/* Japon Yemek Tepsisi Tasarımı */
+.bento-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 20px;
+}
+.day-bento {
+    background: #f8f9fa;
+    border: 2px solid #e0e0e0;
+    border-radius: 15px;
+    padding: 20px;
+    position: relative;
+    transition: all 0.3s ease;
+}
+.day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #3498db;
+}
+.day-title {
+    font-size: 1.4em;
+    font-weight: bold;
+    color: #2c3e50;
+}
+.shift-sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+    gap: 15px;
+}
+.shift-section {
+    background: white;
+    border-radius: 10px;
+    padding: 15px;
+    border: 1px solid #ddd;
+}
+.shift-title {
+    font-weight: bold;
+    color: #2c3e50;
+    margin-bottom: 10px;
+    padding: 5px;
+    background: #ecf0f1;
+    border-radius: 5px;
+    text-align: center;
+}
+.production-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+}
+.production-table th {
+    background: #3498db;
+    color: white;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 0.8em;
+    border: 1px solid #2980b9;
+}
+.production-table td {
+    padding: 6px 4px;
+    text-align: center;
+    border: 1px solid #ddd;
+    background: white;
+}
+.sarkan-row { background: #fadbd8 !important; border-left: 3px solid #e74c3c; }
+.sarkan-row td { background: #fadbd8 !important; }
+.code-cell { font-weight: bold; color: #2c3e50; }
+.priority-cell { background: #e74c3c; color: white; border-radius: 3px; padding: 2px 4px; font-size: 0.7em; }
+.station-cell { background: #3498db; color: white; border-radius: 3px; padding: 2px 4px; font-size: 0.7em; }
+.pieces-cell { background: #27ae60; color: white; border-radius: 3px; padding: 2px 4px; font-size: 0.7em; }
+
+/* ... existing CSS ... */
+.transition-all { transition: margin 0.3s ease; }
+.sidebar-open { margin-left: 0; }
+.sidebar-closed { margin-left: -400px; display: none !important; }
+
+/* Responsive adjustments */
+@media (max-width: 992px) {
+    #planningSidebar {
+        position: fixed !important;
+        left: 0;
+        top: 0;
+        z-index: 1045;
+        height: 100vh !important;
+        background: white;
+        box-shadow: 5px 0 15px rgba(0,0,0,0.1);
+        margin-left: -400px; /* Hidden by default on mobile */
+    }
+    #planningSidebar.sidebar-open { margin-left: 0; display: block !important; }
+}
+
+.table-responsive { white-space: nowrap; }
+</style>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <h3 class="page-title"><i class="fas fa-calendar-check me-2 text-primary"></i> Program Yap</h3>
+    </div>
+    <div class="col-md-6 text-end">
+        <a href="/api/download_template" class="btn btn-outline-primary border-2 shadow-sm me-2" title="Örnek üretim şablonunu indirin">
+            <i class="fas fa-download me-1"></i> Şablon İndir
+        </a>
+        <button class="btn btn-outline-success border-2 shadow-sm" onclick="document.getElementById('excelFile').click()">
+            <i class="fas fa-file-excel me-1"></i> Excel'den Yükle
+        </button>
+        <input type="file" id="excelFile" accept=".xlsx, .xls" style="display: none;" onchange="uploadExcel(this)">
+    </div>
+</div>
+
+<!-- Yeni Tasarım: Esnek Kenar Çubuğu (Flex Sidebar Layout) -->
+<div class="d-flex align-items-stretch" style="min-height: calc(100vh - 150px);">
+    
+    <!-- SOL MENÜ: Bekleyen Üretim Kodları -->
+    <div id="planningSidebar" class="transition-all sidebar-open" style="width: 400px; min-width: 400px; margin-right: 15px;">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-clipboard-list text-warning me-2"></i>Bekleyen Üretimler</h5>
+                <div>
+                    <span class="badge bg-secondary me-2" id="pendingCount">0</span>
+                    <button class="btn btn-sm btn-outline-danger" onclick="clearProductionCodes()" title="Listeyi Temizle"><i class="fas fa-trash"></i></button>
+                    <!-- Kapat butonu mobilde veya PC'de solda durabilir, ama PC'de ana alana koyacağız. Mobil için: -->
+                    <button class="btn btn-sm btn-light ms-1 d-lg-none" onclick="toggleSidebar()"><i class="fas fa-times text-muted"></i></button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="height: 60vh;">
+                    <table class="table table-hover align-middle mb-0" id="codesTable">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th class="ps-3 text-center" style="width: 50px;">
+                                    <input class="form-check-input" type="checkbox" id="selectAllCodes" title="Tümünü Seç">
+                                </th>
+                                <th>Kod / Adet</th>
+                                <th>Durum</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- JS fill -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SAĞ ANA ALAN: Planlama ve Bento Grid -->
+    <div id="planningMain" class="flex-grow-1" style="width: calc(100% - 415px); overflow-x: auto;">
+        
+        <!-- Üst Bar: Sidebar Aç/Kapat Butonu -->
+        <button class="btn btn-outline-secondary mb-3 rounded-pill fw-bold shadow-sm" onclick="toggleSidebar()" id="sidebarToggleBtn">
+            <i class="fas fa-chevron-left me-2" id="sidebarToggleIcon"></i> Bekleyenleri Gizle
+        </button>
+        
+        <!-- Plan Ayarları Kartı -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0 fw-bold"><i class="fas fa-tasks text-success me-2"></i>Yeni Plan Ekle</h5>
+            </div>
+            <div class="card-body bg-light">
+                <div id="planForm" class="row g-3" style="display:none;"></div>
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Çalışma Düzeni (Vardiya Ayarı)</label>
+                        <select class="form-select" id="shiftConfig">
+                            <option value="1">Tek Vardiya (08:00 - 16:00)</option>
+                            <option value="2">Çift Vardiya (08:00 - 16:00 / 16:00 - 24:00)</option>
+                            <option value="3">Üç Vardiya (7/24)</option>
+                            <option value="m">Mesaili (08:00 - 20:00 / 20:00 - 08:00)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <button class="btn btn-success w-100 fw-bold shadow-sm" id="generatePlanBtn">
+                            <i class="fas fa-cogs me-2"></i>Haftalık Planı Yap
+                        </button>
+                    </div>
+                </div>
+                
+                <hr>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="mb-0 text-primary fw-bold"><i class="fas fa-users me-2"></i>Personel ve İstasyon Seçimi</h6>
+                </div>
+                <p class="text-muted small">Plana dahil edilecek personelleri seçin ve istasyonlarını doğrulayın. Sadece Hazır statüsündeki kodlar ile planlama yapılacaktır.</p>
+                
+                <div class="table-responsive bg-white border rounded">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 50px;" class="text-center align-middle">
+                                    <input class="form-check-input" type="checkbox" id="selectAllPersonnel" checked>
+                                </th>
+                                <th>Personel</th>
+                                <th>Vardiya</th>
+                                <th>İstasyon (Tezgah)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="personnelSelectTable">
+                            <!-- JS ile Doldurulacak -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Oluşturulan Taslak Program (Bento Grid) -->
+        <div id="bentoRow" style="display:none;">
+            <div class="card shadow-sm border-0 border-top border-5 border-success">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-check-circle text-success me-2"></i>Oluşturulan Taslak Program</h5>
+                </div>
+                <div class="card-body bg-light">
+                    <div id="bentoGridContent" class="bento-grid"></div>
+                    <div class="text-end mt-4 pt-3 border-top">
+                        <button class="btn btn-outline-danger px-4 py-2 me-2 shadow-sm fw-bold" onclick="$('#bentoRow').slideUp()">
+                            <i class="fas fa-times me-1"></i> İptal
+                        </button>
+                        <button class="btn btn-primary fw-bold px-4 py-2 shadow-sm" id="saveBentoPlanBtn">
+                            <i class="fas fa-save me-1"></i> Planı Onayla ve Kaydet
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/planner.js?v=14"></script>
+<script>
+    let allMachines = [];
+    let allPersonnel = [];
+    let readyCodes = [];
+
+    $(document).ready(function() {
+        loadSelectOptions();
+        loadProductionCodes();
+
+        // Responsive sidebar hidden by default on small screens
+        if(window.innerWidth < 992) {
+            $('#planningSidebar').removeClass('sidebar-open').addClass('sidebar-closed');
+        }
+
+        $('#selectAllPersonnel').change(function() {
+            $('.personnel-check').prop('checked', $(this).is(':checked'));
+        });
+
+        $('#selectAllCodes').change(function() {
+            let checked = $(this).is(':checked');
+            $.ajax({
+                url: '/api/production_codes/bulk_ready',
+                type: 'PUT',
+                contentType: 'application/json',
+                data: JSON.stringify({ is_ready: checked }),
+                success: function() {
+                    loadProductionCodes();
+                }
+            });
+        });
+
+        $('#generatePlanBtn').click(function() {
+            generateWeeklyPlan();
+        });
+    });
+
+    function clearProductionCodes() {
+        Swal.fire({
+            title: 'Emin misiniz?',
+            text: 'Soldaki listede bulunan tüm üretim kodları (Planlananlar dahil) temizlenecek. Tarihsel arşivinizdeki planlar zarar görmez. Onaylıyor musunuz?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fas fa-trash me-1"></i> Evet, Temizle',
+            cancelButtonText: 'İptal',
+            confirmButtonColor: '#d33'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '/api/production_codes/clear_all',
+                    type: 'DELETE',
+                    success: function() {
+                        loadProductionCodes();
+                        Swal.fire({icon: 'success', title: 'Temizlendi!', timer: 1500, showConfirmButton: false});
+                    }
+                });
+            }
+        });
+    }
+
+    function uploadExcel(input) {
+        if (!input.files || input.files.length === 0) return;
+        let formData = new FormData();
+        formData.append("file", input.files[0]);
+
+        Swal.fire({title: 'Yükleniyor...', allowOutsideClick: false, didOpen: () => {Swal.showLoading()}});
+
+        $.ajax({
+            url: "/api/upload_excel",
+            type: "POST",
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(res) {
+                Swal.fire({icon: 'success', title: 'Başarılı', text: res.message, timer: 2000});
+                loadProductionCodes();
+                input.value = "";
+            },
+            error: function(err) {
+                Swal.fire({icon: 'error', title: 'Hata', text: 'Dosya yüklenemedi!'});
+                input.value = "";
+            }
+        });
+    }
+
+    function loadSelectOptions() {
+        $.get("/api/machines", function(data) {
+            allMachines = data.filter(m => m.is_active);
+            
+            $.get("/api/personnel", function(data) {
+                allPersonnel = data.filter(p => p.is_active);
+                renderPersonnelTable();
+            });
+        });
+
+        $.get("/api/production_codes", function(data) {
+            readyCodes = data.filter(c => c.is_ready && c.status === "Pending");
+        });
+    }
+
+    function renderPersonnelTable() {
+        let mOpts = '<option value="">Seçiniz</option>';
+        allMachines.forEach(m => {
+            mOpts += `<option value="${m.id}">${m.name} (${m.code})</option>`;
+        });
+
+        let tbody = '';
+        allPersonnel.forEach(p => {
+            let shiftDisplay = p.default_shift ? `Vardiya ${p.default_shift}` : '-';
+            
+            tbody += `
+                <tr>
+                    <td class="text-center align-middle">
+                        <input class="form-check-input personnel-check" type="checkbox" value="${p.id}" checked>
+                    </td>
+                    <td class="align-middle fw-medium">${p.name} ${p.surname}</td>
+                    <td class="align-middle"><span class="badge bg-secondary">${shiftDisplay}</span></td>
+                    <td>
+                        <select class="form-select form-select-sm personnel-machine-select" data-pid="${p.id}">
+                            ${mOpts}
+                        </select>
+                    </td>
+                </tr>
+            `;
+        });
+        $('#personnelSelectTable').html(tbody);
+
+        allPersonnel.forEach(p => {
+            if (p.default_machine_id) {
+                $(`.personnel-machine-select[data-pid="${p.id}"]`).val(p.default_machine_id);
+            }
+        });
+    }
+
+    function loadProductionCodes() {
+        $.get("/api/production_codes", function(data) {
+            $('#pendingCount').text(data.length);
+            let tbody = '';
+            
+            // Auto check "selectAllCodes" if all visible codes are 'is_ready'
+            let allPending = data;
+            let allReady = allPending.length > 0 && allPending.every(c => c.is_ready);
+            $('#selectAllCodes').prop('checked', allReady);
+
+            data.forEach(c => {
+                let checkIcon = c.is_ready ? 'fa-check-square text-success' : 'fa-square text-secondary';
+                let trClass = c.is_ready ? 'table-success bg-opacity-25' : '';
+                let veriBadge = c.veri === 'sarkan' ? '<span class="badge bg-danger ms-1" style="font-size: 0.65em;">Sarkan</span>' : '';
+                
+                let prioBg = c.priority === 1 ? 'bg-danger' : (c.priority === 2 ? 'bg-warning text-dark' : 'bg-secondary');
+                let prioTitle = c.priority === 1 ? 'Çok Acil' : (c.priority === 2 ? 'Normal Öncelik' : 'Düşük Öncelik');
+                let prioBadge = `<span class="badge ${prioBg} ms-1" title="${prioTitle}" style="font-size: 0.65em;">Önc: ${c.priority || 1}</span>`;
+                
+                tbody += `
+                    <tr class="${trClass}">
+                        <td class="text-center ps-3">
+                            <i class="far ${checkIcon} fa-lg cursor-pointer" style="cursor:pointer;" onclick="toggleReady(${c.id})"></i>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark d-flex align-items-center">${c.code} ${veriBadge} ${prioBadge}</div>
+                            <small class="text-muted">Adet: <strong class="text-primary">${c.required_quantity}</strong> | Parça: <strong>${c.piece_count || 1}</strong></small>
+                        </td>
+                        <td><span class="badge ${c.status === 'Pending' ? 'bg-warning text-dark' : 'bg-info'}">${c.status === 'Pending' ? 'Bekliyor' : 'Planlandı'}</span></td>
+                    </tr>
+                `;
+            });
+            $('#codesTable tbody').html(tbody);
+            readyCodes = data.filter(c => c.is_ready);
+        });
+    }
+
+    function toggleReady(id) {
+        $.ajax({
+            url: `/api/production_codes/${id}/toggle_ready`,
+            type: 'PUT',
+            success: function() { loadProductionCodes(); }
+        });
+    }
+
+    // REMOVED loadDailyPlans function
+
+    // REMOVED deletePlan function
+
+    function exportPlan() {
+        window.location.href = "/api/export_plan";
+    }
+
+    function toggleSidebar() {
+        let sb = $('#planningSidebar');
+        let icon = $('#sidebarToggleIcon');
+        let btnStatus = $('#sidebarToggleBtn');
+        let isClosed = sb.hasClass('sidebar-closed');
+        
+        if(isClosed) {
+            sb.removeClass('sidebar-closed').addClass('sidebar-open');
+            icon.removeClass('fa-chevron-right').addClass('fa-chevron-left');
+            // Geri text ekle
+            btnStatus.html('<i class="fas fa-chevron-left me-2" id="sidebarToggleIcon"></i> Bekleyenleri Gizle');
+        } else {
+            sb.removeClass('sidebar-open').addClass('sidebar-closed');
+            icon.removeClass('fa-chevron-left').addClass('fa-chevron-right');
+            // Yazıyı değiştir
+            btnStatus.html('<i class="fas fa-chevron-right me-2" id="sidebarToggleIcon"></i> Bekleyenleri Göster');
+        }
+    }
+</script>
+{% endblock %}
